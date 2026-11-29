@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202611292015">
+<meta name="build" content="202611292020">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -1533,7 +1533,8 @@ function nfFormFromBuilder(){
   for(const q of NF.qs){if(!String(q.label||'').trim())throw new Error('質問が空の項目があります');if((q.type==='choice'||q.type==='dates')&&q.opts.length<2)throw new Error(`「${q.label}」の選ぶものを2つ以上入れてください`);}
   return {deadline:NF.deadline||'',qs:NF.qs.map(q=>({id:q.id,type:q.type,label:String(q.label).trim(),opts:q.opts.slice(0,30),onlyAttend:!!q.onlyAttend&&q.type!=='attend'}))};}
 // 回答の読み込み（全員分。小さいので一度に）
-async function nansLoad(force){if(NANS&&!force)return NANS;if(NANS_LOADING)return null;NANS_LOADING=true;try{NANS=await api('nansAll',{},true)||{};}catch(e){NANS=NANS||{};}finally{NANS_LOADING=false;}return NANS;}
+let NANS_P=null;
+async function nansLoad(force){if(NANS&&!force)return NANS;if(NANS_P)return NANS_P;NANS_LOADING=true;NANS_P=(async()=>{try{NANS=await api('nansAll',{},true)||{};}catch(e){NANS=NANS||{};}finally{NANS_LOADING=false;NANS_P=null;}return NANS;})();return NANS_P;}
 const nfMyKey=()=>String(ME&&(ME.id||ME.name));
 const nfOpen=n=>!(n.form&&n.form.deadline&&n.form.deadline<TODAY_ISO);
 const nfAttOf=a=>{for(const k in (a||{})){if(a[k]==='出席'||a[k]==='欠席')return a[k];}return '';};
