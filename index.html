@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202611291910">
+<meta name="build" content="202611292000">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -259,7 +259,7 @@ let TOKEN='';try{TOKEN=localStorage.getItem('portalToken')||'';}catch(e){}
 function busy(msg){let b=$('#busy');if(!b){b=document.createElement('div');b.id='busy';b.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:30;display:none';document.body.appendChild(b);}b.textContent=msg||'';b.style.display=msg?'block':'none';}
 // 職員画面のデモ（幹部）：架空の職員「アロハ 花子」として職員の画面を見せる。保存・送信はしない
 let DEMO=null;
-const DEMO_READ=new Set(['choreiList','shareList','shareGet','docList','docGet','docsAll','getPhoto','getThumbs','lwList','diary','shijiList','talkFile','albumList','albumThumbs','albumGet','idouList']);
+const DEMO_READ=new Set(['choreiList','shareList','shareGet','docList','docGet','docsAll','getPhoto','getThumbs','lwList','diary','shijiList','talkFile','albumList','albumThumbs','albumGet','idouList','nansAll']);
 // 「職員の画面を見る」は前垣茜さんだけ
 function canViewAs(){return !!ME&&normName(ME.name)===normName('前垣 茜');}
 function demoPick(){if(!canViewAs())return;
@@ -808,7 +808,7 @@ function lineBadge(){const n=myLine().filter(m=>isImp(m)&&daysTo(m.date)>=-2).le
 
 // ===== トップ =====
 // お知らせは、あて先の部署の人と幹部だけ。指示書のお知らせは看護の管理者にも出す（管理者でも、ほかの部署あては出さない）
-function myNotices(){return S.notices.filter(n=>(n.target==='all'||ME.depts.includes(n.target)||isExec()||(/指示書/.test(n.title||'')&&isMgr()&&ME.depts.includes('ナース')))&&daysTo(n.date)>=-30).sort((a,b)=>(b.imp-a.imp)||b.date.localeCompare(a.date));}
+function myNotices(){return S.notices.filter(n=>(n.target==='all'||ME.depts.includes(n.target)||isExec()||(/指示書/.test(n.title||'')&&isMgr()&&ME.depts.includes('ナース')))&&(daysTo(n.date)>=-30||(n.form&&nfOpen(n)))).sort((a,b)=>(b.imp-a.imp)||b.date.localeCompare(a.date));}
 function myTasks(){return S.tasks.filter(t=>!(t.done||{})[ME.id]&&(t.to==='all'||t.to===ME.id||ME.depts.includes(t.to))&&!sysDoneHas('hide:'+t.id));} // 「自分の担当ではない」で外したものは出さない 2026/11/22
 function myRequests(){return requests().filter(r=>r.v&&isMe(r.v.staff));}
 // 自分も訪問するが、担当がほかの人になっている撮影
@@ -823,7 +823,7 @@ async function claimPhoto(key){
 const DEPT_OFFICE={'ヘルパー':'ヘルパーステーション','ナース':'ナースステーション','ケアマネ':'ケアマネージメントセンター','デイ':'デイサービス','事務':'事務'};
 function staffBdayToday(){const md5=TODAY_ISO.slice(5);return S.staffList.filter(s=>s.active&&s.birth&&s.birth.slice(5)===md5);}
 function bdayNotice(){const l=staffBdayToday();return l.map(s=>`<div style="border-left:4px solid #E06BC8;padding:4px 10px;margin-bottom:10px">🎂 今日は ${(s.depts||[]).map(d=>esc(DEPT_OFFICE[d]||d)).join('・')}${(s.depts||[]).length?' ':''}<b>${esc(s.name)}</b> さんの誕生日です</div>`).join('');}
-function noticeCard(){const ns=myNotices();const bd=bdayNotice();return `<div class="card"><h2>お知らせ</h2>${bd}${ns.length||bd?ns.map(n=>`<div style="border-left:4px solid ${n.imp?'var(--red)':'var(--line)'};padding:4px 10px;margin-bottom:10px"><div>${n.imp?'<span class="tag red">重要</span>':''}<b>${esc(n.title)}</b> <span class="note">${md(n.date)}　${n.target==='all'?'全員':esc(n.target)}あて</span></div><div style="white-space:pre-wrap;font-size:13.5px;margin-top:3px">${esc(n.body)}</div></div>`).join(''):'<p class="note">お知らせはありません。</p>'}</div>`;}
+function noticeCard(){const ns=myNotices();const bd=bdayNotice();return `<div class="card"><h2>お知らせ</h2>${bd}${ns.length||bd?ns.map(n=>`<div style="border-left:4px solid ${n.imp?'var(--red)':'var(--line)'};padding:4px 10px;margin-bottom:10px"><div>${n.imp?'<span class="tag red">重要</span>':''}<b>${esc(n.title)}</b> <span class="note">${md(n.date)}　${n.target==='all'?'全員':esc(n.target)}あて</span></div><div style="white-space:pre-wrap;font-size:13.5px;margin-top:3px">${esc(n.body)}</div>${nfCardHtml(n)}</div>`).join(''):'<p class="note">お知らせはありません。</p>'}</div>`;}
 function todoCard(){
   const ts=myTasks(),rq=myRequests();const items=[];const due=t=>t.due?` <span class="tag ${daysTo(t.due)<0?'red':daysTo(t.due)<=2?'amber':''}">${md(t.due)}まで</span>`:'';
   const mine=(S.mytasks||[]).filter(t=>!t.doneAt&&!sysKey(t)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.at.localeCompare(b.at));
@@ -1444,9 +1444,9 @@ function shrink(file){return new Promise((res,rej)=>{const img=new Image();const
 function targetOpts(withStaff){return `<option value="all">全員</option>${DEPTS.map(d=>`<option value="${d}">${d}</option>`).join('')}${withStaff?S.staffList.filter(s=>s.active).map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join(''):''}`;}
 const targetName=t=>t==='all'?'全員':DEPTS.includes(t)?t:((S.staffList.find(s=>s.id===t)||{}).name||t);
 function vNotice(){
-  return `<div class="card"><h2>お知らせを出す</h2><div style="display:grid;gap:8px"><input id="nTitle" placeholder="件名（例：就業規則を改定しました）"><textarea id="nBody" rows="4" placeholder="本文"></textarea><div class="row"><label>あて先 <select id="nTarget">${targetOpts(false)}</select></label><label><input type="checkbox" id="nImp"> 重要</label><button class="btn" onclick="addNotice()">出す</button></div></div></div>
+  return `<div class="card"><h2>お知らせを出す</h2><div style="display:grid;gap:8px"><input id="nTitle" placeholder="件名（例：就業規則を改定しました）"><textarea id="nBody" rows="4" placeholder="本文"></textarea><div id="nfB">${nfBuilderHtml()}</div><div class="row"><label>あて先 <select id="nTarget">${targetOpts(false)}</select></label><label><input type="checkbox" id="nImp"> 重要</label><button class="btn" onclick="addNotice()">出す</button></div></div></div>
   <div class="card"><h2>やることを頼む</h2><div style="display:grid;gap:8px"><input id="tTitle" placeholder="内容（例：10月の実績を確認する）"><div class="row"><label>担当 <select id="tTo">${targetOpts(true)}</select></label><label>期限 <input type="date" id="tDue"></label><button class="btn" onclick="addTask()">頼む</button></div></div></div>
-  <div class="card"><h2>出したお知らせ</h2>${S.notices.length?`<table><tr><th>日付</th><th>件名</th><th>あて先</th><th></th></tr>${S.notices.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(n=>`<tr><td>${md(n.date)}</td><td>${n.imp?'<span class="tag red">重要</span>':''}${esc(n.title)}</td><td>${esc(targetName(n.target))}</td><td><a href="#" style="color:var(--red)" onclick="delItem('notices','${n.id}');return false">削除</a></td></tr>`).join('')}</table>`:'<p class="note">まだありません。</p>'}</div>
+  <div class="card"><h2>出したお知らせ</h2>${S.notices.length?`<table><tr><th>日付</th><th>件名</th><th>あて先</th><th></th></tr>${S.notices.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(n=>`<tr><td>${md(n.date)}</td><td>${n.imp?'<span class="tag red">重要</span>':''}${esc(n.title)}</td><td>${esc(targetName(n.target))}</td><td style="white-space:nowrap">${n.form?`<a href="#" onclick="nfResults('${n.id}');return false">回答を見る</a>　`:''}<a href="#" style="color:var(--red)" onclick="delItem('notices','${n.id}');return false">削除</a></td></tr>`).join('')}</table>`:'<p class="note">まだありません。</p>'}</div>
   ${taskCheckCard()}`;
 }
 // ===== やることの確認（だれが済んで、だれがまだか）・催促 =====
@@ -1499,7 +1499,105 @@ function taskTitleHtml(t){const h=taskShort(t);return h===String(t||'')?`<b styl
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 // やることを1件ずつ足す（サーバーにtaskAddが無い古い版のときは、読み込み直してから前の方法で保存）2026/11/26
 async function taskAddItems(items,quiet){try{return await api('taskAdd',{items},quiet);}catch(e){if(!/不明|unknown|未対応|ありません: ?taskAdd/i.test(e.message))throw e;try{await loadAll(true);}catch(x){}items.forEach(t=>S.tasks.push(Object.assign({by:ME.name,done:{}},t)));await save('tasks');return S.tasks;}}
-async function addNotice(){const t=$('#nTitle').value.trim();if(!t)return;S.notices.push({id:newId(),date:TODAY_ISO,title:t,body:$('#nBody').value,target:$('#nTarget').value,imp:$('#nImp').checked,by:ME.name});await save('notices');render();}
+async function addNotice(){const t=$('#nTitle').value.trim();if(!t)return;let form=null;try{form=nfFormFromBuilder();}catch(e){alert(e.message);return;}const it={id:newId(),date:TODAY_ISO,title:t,body:$('#nBody').value,target:$('#nTarget').value,imp:$('#nImp').checked,by:ME.name};if(form)it.form=form;S.notices.push(it);await save('notices');NF={on:false,deadline:'',qs:[]};render();}
+// ===== お知らせの回答フォーム（出欠・お弁当・日程の投票・人数・飲み物など）2026/11/29 =====
+// お知らせに form={deadline, qs:[{id,type,label,opts,onlyAttend}]} を付ける。回答はサーバーで1人ずつ追記（noticeAnswer）。
+function toast(m){let t=document.getElementById('toastBox');if(!t){t=document.createElement('div');t.id='toastBox';t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#333;color:#fff;padding:8px 16px;border-radius:20px;z-index:2000;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none';document.body.appendChild(t);}t.textContent=m;t.style.opacity='1';clearTimeout(t._t);t._t=setTimeout(()=>t.style.opacity='0',2200);}
+const NF_TYPES={attend:'出欠',dates:'日にちの投票（○△×）',choice:'えらぶ（1つ）',number:'人数・数',text:'自由に書く'};
+let NF={on:false,deadline:'',qs:[]};let NANS=null,NANS_LOADING=false;
+const nfQ=(type,label,opts,onlyAttend)=>({id:newId(),type,label,opts:opts||[],onlyAttend:!!onlyAttend});
+function nfPreset(k){
+  if(k==='lunch')NF.qs=[nfQ('attend','ランチミーティングに出席しますか'),nfQ('choice','お弁当',['唐揚げ弁当','幕の内弁当','のり弁当'],true),nfQ('choice','ごはんの量',['大盛り','普通','少なめ'],true)];
+  if(k==='party')NF.qs=[nfQ('dates','都合のよい日（○行ける・△たぶん・×行けない）',['12/18(金)','12/19(土)','12/25(金)']),nfQ('attend','忘年会に出席しますか'),nfQ('number','一緒に来る大人の人数（本人以外）',[],true),nfQ('number','一緒に来る子どもの人数',[],true),nfQ('choice','飲み物',['お酒','ソフトドリンク'],true)];
+  NF.on=true;nfPaint();}
+function nfAdd(type){NF.qs.push(nfQ(type,type==='attend'?'出席しますか':'',type==='choice'?['',''].filter(Boolean):[],type!=='attend'&&type!=='dates'&&NF.qs.some(q=>q.type==='attend')));nfPaint();}
+function nfDel(i){NF.qs.splice(i,1);nfPaint();}
+function nfMove(i,d){const j=i+d;if(j<0||j>=NF.qs.length)return;const t=NF.qs[i];NF.qs[i]=NF.qs[j];NF.qs[j]=t;nfPaint();}
+function nfSet(i,k,v){const q=NF.qs[i];if(!q)return;if(k==='opts')q.opts=String(v).split(/\n|、|,/).map(s=>s.trim()).filter(Boolean);else q[k]=v;}
+function nfBuilderHtml(){
+  if(!NF.on)return `<div class="row" style="flex-wrap:wrap;gap:6px;align-items:center"><button type="button" class="btn sub" onclick="NF.on=true;nfPaint()">＋ 回答をもらう（出欠・お弁当・日にちの投票など）</button><span class="note">ひな形：</span><button type="button" class="btn sub" style="padding:4px 10px" onclick="nfPreset('lunch')">ランチミーティング</button><button type="button" class="btn sub" style="padding:4px 10px" onclick="nfPreset('party')">忘年会</button></div>`;
+  const hasAtt=NF.qs.some(q=>q.type==='attend');
+  return `<div style="border:1px dashed var(--line);border-radius:10px;padding:10px">
+  <div class="row" style="flex-wrap:wrap;gap:6px;align-items:center"><b>回答してもらう項目</b><span class="note">ひな形：</span><button type="button" class="btn sub" style="padding:4px 10px" onclick="nfPreset('lunch')">ランチミーティング</button><button type="button" class="btn sub" style="padding:4px 10px" onclick="nfPreset('party')">忘年会</button><label style="margin-left:auto">締め切り <input type="date" value="${esc(NF.deadline)}" onchange="NF.deadline=this.value"></label><a href="#" onclick="NF={on:false,deadline:'',qs:[]};nfPaint();return false" class="note">やめる</a></div>
+  ${NF.qs.map((q,i)=>`<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px;display:grid;gap:6px">
+    <div class="row" style="flex-wrap:wrap;gap:6px;align-items:center"><span class="tag blue">${esc(NF_TYPES[q.type])}</span><input value="${esc(q.label)}" placeholder="質問（例：お弁当）" oninput="nfSet(${i},'label',this.value)" style="flex:1;min-width:180px">
+    ${q.type!=='attend'&&hasAtt?`<label class="note"><input type="checkbox" ${q.onlyAttend?'checked':''} onchange="nfSet(${i},'onlyAttend',this.checked)"> 出席の人だけ</label>`:''}
+    <button type="button" class="btn sub" style="padding:2px 8px" onclick="nfMove(${i},-1)">↑</button><button type="button" class="btn sub" style="padding:2px 8px" onclick="nfMove(${i},1)">↓</button><a href="#" style="color:var(--red)" onclick="nfDel(${i});return false">削除</a></div>
+    ${q.type==='choice'||q.type==='dates'?`<textarea rows="3" placeholder="${q.type==='dates'?'候補の日にちを1行に1つ（例：12/18(金) 18:30〜）':'選ぶものを1行に1つ（例：大盛り）'}" oninput="nfSet(${i},'opts',this.value)">${esc(q.opts.join('\n'))}</textarea>`:''}
+    ${q.type==='attend'?'<div class="note">「出席・欠席」から選びます。</div>':q.type==='number'?'<div class="note">0〜20の数字で答えます。</div>':''}
+  </div>`).join('')}
+  <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px"><span class="note">項目を足す：</span>${Object.keys(NF_TYPES).map(t=>`<button type="button" class="btn sub" style="padding:4px 10px" onclick="nfAdd('${t}')">＋ ${NF_TYPES[t]}</button>`).join('')}</div></div>`;}
+function nfPaint(){const el=$('#nfB');if(el)el.innerHTML=nfBuilderHtml();}
+function nfFormFromBuilder(){
+  if(!NF.on||!NF.qs.length)return null;
+  for(const q of NF.qs){if(!String(q.label||'').trim())throw new Error('質問が空の項目があります');if((q.type==='choice'||q.type==='dates')&&q.opts.length<2)throw new Error(`「${q.label}」の選ぶものを2つ以上入れてください`);}
+  return {deadline:NF.deadline||'',qs:NF.qs.map(q=>({id:q.id,type:q.type,label:String(q.label).trim(),opts:q.opts.slice(0,30),onlyAttend:!!q.onlyAttend&&q.type!=='attend'}))};}
+// 回答の読み込み（全員分。小さいので一度に）
+async function nansLoad(force){if(NANS&&!force)return NANS;if(NANS_LOADING)return null;NANS_LOADING=true;try{NANS=await api('nansAll',{},true)||{};}catch(e){NANS=NANS||{};}finally{NANS_LOADING=false;}return NANS;}
+const nfMyKey=()=>String(ME&&(ME.id||ME.name));
+const nfOpen=n=>!(n.form&&n.form.deadline&&n.form.deadline<TODAY_ISO);
+const nfAttOf=a=>{for(const k in (a||{})){if(a[k]==='出席'||a[k]==='欠席')return a[k];}return '';};
+// ホームのお知らせの中に出す回答欄
+function nfCardHtml(n){
+  if(!n.form||!n.form.qs||!n.form.qs.length)return '';
+  if(!NANS){if(!NANS_LOADING)nansLoad().then(()=>{if(TAB==='home')render();});return '<p class="note">回答欄を読み込み中…</p>';}
+  const mine=((NANS[n.id]||{})[nfMyKey()]||{}).a||null;const open=nfOpen(n)&&!(DEMO&&!DEMO.real);
+  const qa=n.form.qs.find(q=>q.type==='attend');const cur=mine||{};
+  const row=q=>{const v=cur[q.id];const nm=`nf_${n.id}_${q.id}`;const dis=open?'':'disabled';const hide=q.onlyAttend&&qa&&cur[qa.id]==='欠席';
+    let inp='';
+    if(q.type==='attend')inp=['出席','欠席'].map(o=>`<label style="margin-right:12px"><input type="radio" name="${nm}" value="${o}" ${v===o?'checked':''} ${dis} onchange="nfAttChange('${n.id}')"> ${o}</label>`).join('');
+    else if(q.type==='choice')inp=q.opts.map(o=>`<label style="margin-right:12px;display:inline-block"><input type="radio" name="${nm}" value="${esc(o)}" ${v===o?'checked':''} ${dis}> ${esc(o)}</label>`).join('');
+    else if(q.type==='dates')inp=`<table style="width:auto"><tr><th></th><th>○</th><th>△</th><th>×</th></tr>${q.opts.map((o,j)=>`<tr><td>${esc(o)}</td>${['○','△','×'].map(m=>`<td style="text-align:center"><input type="radio" name="${nm}_${j}" value="${m}" ${(v||{})[o]===m?'checked':''} ${dis}></td>`).join('')}</tr>`).join('')}</table>`;
+    else if(q.type==='number')inp=`<input type="number" min="0" max="20" inputmode="numeric" name="${nm}" value="${v===undefined?'':esc(v)}" ${dis} style="width:80px"> 人`;
+    else inp=`<textarea name="${nm}" rows="2" ${dis} style="width:100%">${esc(v||'')}</textarea>`;
+    return `<div class="nfq" data-q="${q.id}" data-only="${q.onlyAttend?1:0}" style="margin:6px 0${hide?';display:none':''}"><div style="font-weight:600;font-size:13.5px">${esc(q.label)}</div><div style="margin-top:3px">${inp}</div></div>`;};
+  return `<div id="nf_${n.id}" style="background:var(--bg,#f6faf9);border-radius:10px;padding:8px 10px;margin-top:6px">
+    <div class="note">${mine?'✅ 回答済みです（締め切りまで直せます）':'📝 回答してください'}${n.form.deadline?`　締め切り ${md(n.form.deadline)}`:''}${open?'':'　<b>（締め切りました）</b>'}</div>
+    ${n.form.qs.map(row).join('')}
+    ${open?`<button class="btn" style="margin-top:4px" onclick="nfAnswer('${n.id}')">${mine?'回答を直す':'回答する'}</button>`:''}
+    ${(isOffice()||n.by===ME.name)?` <a href="#" onclick="nfResults('${n.id}');return false" style="margin-left:8px">回答の集計を見る</a>`:''}</div>`;}
+function nfAttChange(id){const box=$('#nf_'+id);if(!box)return;const r=box.querySelector('input[type=radio][value="欠席"]:checked');box.querySelectorAll('.nfq[data-only="1"]').forEach(el=>el.style.display=r?'none':'');}
+async function nfAnswer(id){
+  const n=S.notices.find(x=>x.id===id);const box=$('#nf_'+id);if(!n||!box)return;const a={};let miss='';
+  const qa=n.form.qs.find(q=>q.type==='attend');
+  for(const q of n.form.qs){const nm=`nf_${n.id}_${q.id}`;
+    if(q.type==='attend'||q.type==='choice'){const r=box.querySelector(`input[name="${nm}"]:checked`);if(r)a[q.id]=r.value;}
+    else if(q.type==='dates'){const o={};q.opts.forEach((d,j)=>{const r=box.querySelector(`input[name="${nm}_${j}"]:checked`);if(r)o[d]=r.value;});if(Object.keys(o).length)a[q.id]=o;}
+    else if(q.type==='number'){const el=box.querySelector(`input[name="${nm}"]`);const v=el&&el.value!==''?Math.max(0,Math.min(20,parseInt(el.value,10)||0)):'';if(v!=='')a[q.id]=v;}
+    else{const el=box.querySelector(`textarea[name="${nm}"]`);const v=el?el.value.trim():'';if(v)a[q.id]=v.slice(0,500);}
+    const skip=q.onlyAttend&&qa&&a[qa.id]==='欠席';
+    if(!skip&&q.type!=='text'&&q.type!=='number'&&(a[q.id]===undefined||(q.type==='dates'&&Object.keys(a[q.id]).length<q.opts.length))&&!miss)miss=q.label;
+    if(skip)delete a[q.id];}
+  if(miss){alert(`「${miss}」をえらんでください`);return;}
+  try{NANS=await api('noticeAnswer',{id,a});}catch(e){alert('回答できませんでした：'+e.message);return;}
+  render();toast('回答しました');}
+// 集計（出した人・事務・管理者・幹部）
+function nfTargets(n){return S.staffList.filter(s=>s.active&&s.status!=='退職'&&!s.demo&&(n.target==='all'||(s.depts||[]).includes(n.target)||s.id===n.target));}
+function nfCell(q,v){if(v===undefined||v==='')return '';if(q.type==='dates')return q.opts.map(o=>`${o}:${(v||{})[o]||'-'}`).join(' ');return String(v);}
+function nfResultsHtml(n){
+  const ans=NANS[n.id]||{};const rows=Object.entries(ans).map(([k,x])=>({k,name:x.name,at:x.at,a:x.a||{}})).sort((p,q)=>String(p.name).localeCompare(String(q.name),'ja'));
+  const qa=n.form.qs.find(q=>q.type==='attend');const att=r=>qa?r.a[qa.id]:'';
+  const answered=new Set(rows.map(r=>normName(r.name)));const notYet=nfTargets(n).filter(s=>!answered.has(normName(s.name)));
+  const sum=n.form.qs.map(q=>{
+    if(q.type==='attend'){const c=x=>rows.filter(r=>r.a[q.id]===x).length;return `<div><b>${esc(q.label)}</b>：出席 ${c('出席')}人・欠席 ${c('欠席')}人・未回答 ${notYet.length}人</div>`;}
+    const rs=rows.filter(r=>!(q.onlyAttend&&qa&&att(r)!=='出席'));
+    if(q.type==='choice')return `<div><b>${esc(q.label)}</b>：${q.opts.map(o=>`${esc(o)} ${rs.filter(r=>r.a[q.id]===o).length}`).join('・')}</div>`;
+    if(q.type==='dates')return `<div><b>${esc(q.label)}</b><table style="width:auto;margin-top:2px"><tr><th>候補</th><th>○</th><th>△</th><th>×</th></tr>${q.opts.map(o=>{const c=m=>rs.filter(r=>(r.a[q.id]||{})[o]===m).length;return `<tr><td>${esc(o)}</td><td>${c('○')}</td><td>${c('△')}</td><td>${c('×')}</td></tr>`;}).join('')}</table></div>`;
+    if(q.type==='number')return `<div><b>${esc(q.label)}</b>：合計 ${rs.reduce((s,r)=>s+(Number(r.a[q.id])||0),0)}人</div>`;
+    return '';}).join('');
+  const hasNum=n.form.qs.some(q=>q.type==='number');const total=qa?rows.filter(r=>att(r)==='出席').reduce((s,r)=>s+1+n.form.qs.filter(q=>q.type==='number').reduce((t,q)=>t+(Number(r.a[q.id])||0),0),0):0;
+  return `<h2 style="margin-top:0">${esc(n.title)} の回答</h2><div style="display:grid;gap:4px">${sum}${qa&&hasNum?`<div><b>来る人の合計</b>（出席の本人＋人数の項目）：${total}人</div>`:''}</div>
+  <div style="overflow-x:auto;margin-top:8px"><table class="rtable"><tr><th>名前</th>${n.form.qs.map(q=>`<th>${esc(q.label)}</th>`).join('')}<th>回答日時</th></tr>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td>${n.form.qs.map(q=>`<td data-l="${esc(q.label)}">${esc(nfCell(q,r.a[q.id]))}</td>`).join('')}<td class="note">${r.at?esc(new Date(r.at).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})):''}</td></tr>`).join('')}</table></div>
+  ${notYet.length?`<p class="note" style="margin-top:8px">未回答（${notYet.length}人）：${notYet.map(s=>esc(s.name)).join('、')}</p>`:''}
+  <div class="row" style="margin-top:10px;gap:8px"><button class="btn sub" onclick="nfCsv('${n.id}')">CSVで出す</button><button class="btn sub" onclick="nfResults('${n.id}',true)">最新にする</button><button class="btn" onclick="$('#nfBg').remove()">閉じる</button></div>`;}
+async function nfResults(id,force){const n=S.notices.find(x=>x.id===id);if(!n)return;await nansLoad(true);
+  let bg=$('#nfBg');if(!bg){bg=document.createElement('div');bg.className='modalbg';bg.id='nfBg';bg.onclick=e=>{if(e.target===bg)bg.remove();};document.body.appendChild(bg);}
+  bg.innerHTML=`<div class="modalbox" style="max-width:860px;width:100%;max-height:88vh;overflow:auto">${nfResultsHtml(n)}</div>`;}
+function nfCsv(id){const n=S.notices.find(x=>x.id===id);if(!n)return;const ans=NANS[n.id]||{};const q2=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"';
+  const head=['名前',...n.form.qs.flatMap(q=>q.type==='dates'?q.opts.map(o=>q.label+' '+o):[q.label]),'回答日時'];
+  const lines=[head.map(q2).join(',')].concat(Object.values(ans).map(x=>[x.name,...n.form.qs.flatMap(q=>q.type==='dates'?q.opts.map(o=>((x.a||{})[q.id]||{})[o]||''):[(x.a||{})[q.id]===undefined?'':(x.a||{})[q.id]]),x.at?new Date(x.at).toLocaleString('ja-JP'):''].map(q2).join(',')));
+  const blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`回答_${n.title.replace(/[\\/:*?"<>|]/g,'')}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+
 async function addTask(){const t=$('#tTitle').value.trim();if(!t)return;try{S.tasks=await taskAddItems([{id:newId(),title:t,to:$('#tTo').value,due:$('#tDue').value}]);}catch(e){alert('保存できませんでした：'+e.message);return;}render(); /* 1件ずつ足す（古い一覧で上書きして他の人の分を消さない）2026/11/26 */}
 async function delItem(k,id){if(!confirm('削除しますか？'))return;S[k]=S[k].filter(x=>x.id!==id);await save(k);render();}
 
