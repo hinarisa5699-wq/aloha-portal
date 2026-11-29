@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202611290900">
+<meta name="build" content="202611291900">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -727,7 +727,10 @@ const canHassou=()=>!!ME&&(isExec()||(ME.depts||[]).includes('事務'));
 // 介護タクシーの運転手（内田さん）には、自分の介護タクシーの空きタブも出す
 const isTaxiDriver=()=>!!ME&&normName(ME.name)===normName(S.settings.taxiDriver||'内田 伸也');
 // アロハハウス入居者記録アプリ：所属がアロハハウス・デイ・ケアマネの職員と、幹部・管理者だけ
-function canHouse(){return !!ME&&(isMgr()||['アロハハウス','デイ','ケアマネ'].some(d=>(ME.depts||[]).includes(d)));}
+// リハ（理学療法士・言語聴覚士など。所属はナース）もアロハハウスアプリを見られる（閲覧のみ）2026/11/29
+const REHAB_NAMES=['西田 悠紀','佐藤 直子','土屋 萌子'];
+const isRehab=()=>!!ME&&REHAB_NAMES.some(n=>normName(n)===normName(ME.name));
+function canHouse(){return !!ME&&(isMgr()||isRehab()||['アロハハウス','デイ','ケアマネ'].some(d=>(ME.depts||[]).includes(d)));}
 // デイだけの一般職員（訪問の部署なし）：トーク・連絡・書類・ハウスアプリだけ使う
 const dayOnly=()=>!!ME&&!isOffice()&&!isMgr()&&(ME.depts||[]).includes('デイ')&&!(ME.depts||[]).some(x=>['ヘルパー','ナース','ケアマネ'].includes(x));
 // ===== 確認事項（入居者記録アプリの日誌から「知らせる」）2026/11/22 =====
@@ -748,6 +751,8 @@ function openHouse(date){
   url+=(url.includes('?')?'&':'?')+'u='+encodeURIComponent(String(ME.name).replace(/[\s　★☆]/g,''))+'&k='+encodeURIComponent(key)+(typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)?'&d='+date+'&p=diary':'');
   // ハウスの職員（所属にアロハハウス／アロハハウス調理）と幹部だけ編集できる。それ以外（ケアマネなど）は閲覧のみ 2026/11/22
   if(!(isExec()||['アロハハウス','アロハハウス調理'].some(d=>(ME.depts||[]).includes(d)))) url+='&ro=1';
+  // 「職員の画面を見る」中は、だれの画面でも見るだけ。開いたタブだけ閲覧のみにして、このパソコンの記入者・設定は変えない 2026/11/29
+  if(DEMO){if(!/[?&]ro=1/.test(url))url+='&ro=1';url+='&demo=1';}
   window.open(url,'_blank','noopener');
 }
 function houseSetCard(){
