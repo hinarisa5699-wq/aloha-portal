@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202611292000">
+<meta name="build" content="202611292015">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -1586,7 +1586,7 @@ function nfResultsHtml(n){
     if(q.type==='number')return `<div><b>${esc(q.label)}</b>：合計 ${rs.reduce((s,r)=>s+(Number(r.a[q.id])||0),0)}人</div>`;
     return '';}).join('');
   const hasNum=n.form.qs.some(q=>q.type==='number');const total=qa?rows.filter(r=>att(r)==='出席').reduce((s,r)=>s+1+n.form.qs.filter(q=>q.type==='number').reduce((t,q)=>t+(Number(r.a[q.id])||0),0),0):0;
-  return `<h2 style="margin-top:0">${esc(n.title)} の回答</h2><div style="display:grid;gap:4px">${sum}${qa&&hasNum?`<div><b>来る人の合計</b>（出席の本人＋人数の項目）：${total}人</div>`:''}</div>
+  return `<style>#nfBg th{position:static}</style><h2 style="margin-top:0">${esc(n.title)} の回答</h2><div style="display:grid;gap:4px">${sum}${qa&&hasNum?`<div><b>来る人の合計</b>（出席の本人＋人数の項目）：${total}人</div>`:''}</div>
   <div style="overflow-x:auto;margin-top:8px"><table class="rtable"><tr><th>名前</th>${n.form.qs.map(q=>`<th>${esc(q.label)}</th>`).join('')}<th>回答日時</th></tr>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td>${n.form.qs.map(q=>`<td data-l="${esc(q.label)}">${esc(nfCell(q,r.a[q.id]))}</td>`).join('')}<td class="note">${r.at?esc(new Date(r.at).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})):''}</td></tr>`).join('')}</table></div>
   ${notYet.length?`<p class="note" style="margin-top:8px">未回答（${notYet.length}人）：${notYet.map(s=>esc(s.name)).join('、')}</p>`:''}
   <div class="row" style="margin-top:10px;gap:8px"><button class="btn sub" onclick="nfCsv('${n.id}')">CSVで出す</button><button class="btn sub" onclick="nfResults('${n.id}',true)">最新にする</button><button class="btn" onclick="$('#nfBg').remove()">閉じる</button></div>`;}
