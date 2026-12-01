@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202611300745">
+<meta name="build" content="202612011000">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -1129,7 +1129,7 @@ function shijiForm(x){x=x||{};const {n,o}=shijiUsers();const opt=u=>`<option val
   const sel=(id,arr,v)=>`<select id="${id}">${arr.map(a=>`<option ${a===v?'selected':''}>${a}</option>`).join('')}</select>`;
   return `<div class="card" style="background:var(--accent-soft)"><h3>${x.id?'指示書の件を直す':'指示書の件を登録する'}</h3>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">
-  <label>利用者<br><select id="sjUser"><option value="">選んでください</option><optgroup label="訪問看護の利用者">${n.map(opt).join('')}</optgroup><optgroup label="そのほか">${o.map(opt).join('')}</optgroup></select></label>
+  <label>利用者<br><input id="sjUserQ" placeholder="名前で探す（一覧にいないときは名前をそのまま入力）" oninput="sjUserFilter()" value="${esc(x.userKey?'':(x.userName||''))}" style="margin-bottom:4px"><select id="sjUser"><option value="">選んでください</option><optgroup label="訪問看護の利用者">${n.map(opt).join('')}</optgroup><optgroup label="そのほか">${o.map(opt).join('')}</optgroup></select></label>
   <label>病院・医師<br><input id="sjDoc" value="${esc(x.doctor||'')}" placeholder="例：〇〇クリニック 〇〇先生"></label>
   <label>種類<br>${sel('sjKind',SJ_KIND,x.kind)}</label>
   <label>対応のしかた<br>${sel('sjHow',SJ_HOW,x.how)}</label>
@@ -1158,8 +1158,10 @@ function shijiHtml(){if(!SJ)return '<p class="note">読み込み中…</p>';if(S
     <input id="sjLog_${x.id}" placeholder="記録を足す（例：11/10 病院に電話、郵送してくれる）" style="flex:1;min-width:180px"><button class="btn sub" onclick="shijiLog('${x.id}')">記録する</button></div>
     ${(x.log||[]).length?`<details style="margin-top:6px"><summary class="note">記録（${x.log.length}件）</summary>${x.log.slice().reverse().map(l=>`<div class="note">${esc(lwTime(l.at))} ${esc(l.by)}：${esc(l.text)}</div>`).join('')}</details>`:''}
     ${isExec()||x.by===ME.name?`<div style="text-align:right"><a href="#" class="note" style="color:var(--red)" onclick="shijiDel('${x.id}');return false">この件を消す</a></div>`:''}</div>`;}).join('');}
-async function shijiSave(id){const u=S.users.find(x=>x.key===$('#sjUser').value);if(!u){alert('利用者を選んでください');return;}
-  const item={id:id||'',userKey:u.key,userName:u.name,doctor:$('#sjDoc').value.trim(),kind:$('#sjKind').value,how:$('#sjHow').value,contactAt:$('#sjContact').value,due:$('#sjDue').value,status:$('#sjSt').value,detail:$('#sjDetail').value.trim()};
+// 利用者の欄：入れた文字で一覧をしぼる。一覧にいない人（カイポケ更新の前など）は名前の手入力で登録できる 2026/12/01
+function sjUserFilter(){const q=normName(($('#sjUserQ')||{}).value||'');const sel=$('#sjUser');if(!sel)return;let first='';sel.querySelectorAll('option').forEach(o=>{if(!o.value)return;const hit=!q||normName(o.textContent).includes(q)||normName((IDX.userByKey.get(o.value)||{}).kana||'').includes(q);o.hidden=!hit;if(hit&&!first)first=o.value;});if(q){const cur=sel.querySelector(`option[value="${sel.value}"]`);if(!sel.value||(cur&&cur.hidden))sel.value=first||'';}}
+async function shijiSave(id){let u=S.users.find(x=>x.key===$('#sjUser').value);const free=(($('#sjUserQ')||{}).value||'').trim();if(!u&&free)u=S.users.find(x=>normName(x.name)===normName(free));if(!u&&!free){alert('利用者を選ぶか、名前を入力してください');return;}
+  const item={id:id||'',userKey:u?u.key:'',userName:u?u.name:free,doctor:$('#sjDoc').value.trim(),kind:$('#sjKind').value,how:$('#sjHow').value,contactAt:$('#sjContact').value,due:$('#sjDue').value,status:$('#sjSt').value,detail:$('#sjDetail').value.trim()};
   const nt=$('#sjNotify');try{await api('shijiSave',{item,notify:!!(nt&&nt.checked)});}catch(e){alert(e.message);return;}STATE.sjEdit='';await shijiLoad();}
 async function shijiStatus(id,v){try{await api('shijiSave',{item:{id,status:v}});}catch(e){alert(e.message);}await shijiLoad();}
 async function shijiLog(id){const i=$('#sjLog_'+id);const t=i&&i.value.trim();if(!t)return;try{await api('shijiSave',{item:{id},log:t});}catch(e){alert(e.message);return;}await shijiLoad();}
