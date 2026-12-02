@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612021140">
+<meta name="build" content="202612021150">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -1860,6 +1860,8 @@ function lwUserStaffIds(key){
   // 担当ケアマネも関係者に入れる（カイポケの「担当ケアマネ」の名前で職員を探す）
   // デイサービスを使っている方は、所属「デイ」の職員も入れる（所属「アロハハウス」全員は入れない：調理の人まで入ってしまうため）2026/11/30
   if((u.depts||[]).includes('デイサービス'))S.staffList.filter(s=>s.active&&s.status!=='退職'&&deptsOf(s).includes('デイ')).forEach(s=>ids.add(s.id));
+  // 前垣 茜さんは、すべての利用者グループに最初から入れる（2026/12/02）
+  {const mg=S.staffList.find(s=>s.active&&s.status!=='退職'&&normName(s.name)===normName('前垣 茜'));if(mg)ids.add(mg.id);}
   const cm=normName(u.careMgr);if(cm){const st=S.staffList.find(s=>s.active&&normName(s.name)===cm)||S.staffList.find(s=>s.active&&normName(s.name).length>=2&&(cm.includes(normName(s.name))||normName(s.name).includes(cm)));if(st)ids.add(st.id);}
   return [...ids];
 }
