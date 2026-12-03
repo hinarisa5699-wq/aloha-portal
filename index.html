@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612021150">
+<meta name="build" content="202612032150">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -1285,7 +1285,7 @@ async function drawCard(cv,u,a){
   c.fillStyle='#111';c.textBaseline='alphabetic';c.textAlign='right';c.font=`${T.year[2]}px ${CARD_FONT}`;c.fillText(`${cardYear()} 年`,T.year[0],T.year[1]);
   // 名前
   c.textAlign='center';c.textBaseline='middle';
-  const [nx0,ny0,nx1,ny1]=T.name;const nm=u.name.replace(/\s+/g,' ').trim();
+  const [nx0,ny0,nx1,ny1]=T.name;const nm=u.name.replace(/\s+/g,' ').trim()+' 様'; // 利用者さんあてなので「様」を付ける（2026/12/03）
   fitText(c,nm,(nx1-nx0)*0.92,Math.round((ny1-ny0)*0.62),'500');c.fillText(nm,(nx0+nx1)/2,(ny0+ny1)/2+1);
   // 生年月日・年齢
   const [bx0,by0,bx1,by1]=T.birth,bw=bx1-bx0,bh=by1-by0,[yy,mm,dd]=u.birth.split('-').map(Number);
@@ -1756,6 +1756,8 @@ async function talkExtraAdd(){const k=TALK_SEL;const T=talkThreads()[k]||TALK_NE
   const ids=await staffPick('このグループに足す職員を選ぶ',cur);if(!ids)return;
   const base=new Set(lwUserStaffIds(k.slice(4)).map(String));TALK_EXTRA[k]=ids.map(String).filter(id=>!base.has(id));talkPaint();}
 function talkExtraDel(k,id){const T=talkThreads()[k]||TALK_NEW[k]||{msgs:[]};TALK_EXTRA[k]=talkExtraOf(k,T).map(String).filter(x=>x!==String(id));talkPaint();}
+// 「何人か選んでトーク」のグループは、選んだ人（キーに入っている職員番号）がメンバー（2026/12/03 0人になっていた不具合の修正）
+function talkPickedIds(k){return k.slice(4).split(',').filter(id=>S.staffList.some(x=>x.active&&x.status!=='退職'&&String(x.id)===String(id)));}
 function talkPaint(){
   const box=$('#talkBox');if(!box||!LWQ||LWQ.err)return;
   const nuFocus=document.activeElement&&document.activeElement.id==='talkNU';const nuKeep=$('#talkNU')?$('#talkNU').value:'';
@@ -1773,7 +1775,7 @@ function talkPaint(){
   TALK_CUR={th,ids};const qFocus=document.activeElement&&document.activeElement.id==='talkQ';
   const keep=$('#talkIn')?$('#talkIn').value:'';const T=th[TALK_SEL];
   let memIds=T.to;if(T.grp){memIds=[]; // グループのメンバーは前に送った宛先ではなく、いまの所属・担当から出す 2026/11/30
-if(TALK_SEL.startsWith('g:u:'))memIds=lwUserStaffIds(TALK_SEL.slice(4)).concat(talkExtraOf(TALK_SEL,T));else if(TALK_SEL.startsWith('g:d:')){const ns=TALK_SEL.slice(4).split('・');memIds=S.staffList.filter(x=>x.active&&(ns.includes('全員')||ns.some(n=>(x.depts||[]).includes(n)||x.role===n))).map(x=>x.id);}}
+if(TALK_SEL.startsWith('g:m:'))memIds=talkPickedIds(TALK_SEL);else if(TALK_SEL.startsWith('g:u:'))memIds=lwUserStaffIds(TALK_SEL.slice(4)).concat(talkExtraOf(TALK_SEL,T));else if(TALK_SEL.startsWith('g:d:')){const ns=TALK_SEL.slice(4).split('・');memIds=S.staffList.filter(x=>x.active&&(ns.includes('全員')||ns.some(n=>(x.depts||[]).includes(n)||x.role===n))).map(x=>x.id);}}
   const mem=T.grp?memIds.map(id=>(S.staffList.find(s=>s.id===id)||{}).name).filter(Boolean):[];
   box.innerHTML=tabs+`<div class="talkwrap ${STATE.talkChat?'m-chat':'m-list'}"><div class="talkside">${newBox}<input id="talkQ" placeholder="🔍 ${kind==='g'?'利用者名・メンバー・言葉':kind==='d'?'部署名・メンバー・言葉':'名前・言葉'}で探す" value="${esc(STATE.talkQ||'')}" oninput="STATE.talkQ=this.value;talkFilter()" style="width:100%;margin-bottom:6px"><div class="talklist" id="talkList">${talkListHtml(th,ids)}</div></div>
   <div class="talkpane"><div class="talkhead"><button class="talkback" onclick="STATE.talkChat=false;talkPaint();window.scrollTo(0,0)">← 一覧に戻る</button><div>${T.grp?(TALK_SEL.startsWith('g:d:')?'🏢 ':'👥 '):''}${esc(T.name)}${T.grp?`<details class="note" style="font-weight:normal"><summary style="cursor:pointer">メンバー ${mem.length}人（押すと名前が出ます）</summary>${mem.map(esc).join('、')||'—'}</details>${TALK_SEL.startsWith('g:u:')?talkExtraHtml(TALK_SEL,T):''}`:' さん'}</div></div><div class="talkmsgs" id="talkMsgs">${T.msgs.length?'':`<p class="note" style="padding:10px">まだ送っていません。下の欄から送ると、${T.grp?'メンバー全員':esc(T.name)+'さん'}のLINE WORKSに届きます。</p>`}${T.msgs.map(m=>`<div class="bub ${m.mine?'out':'in'}">${!m.mine?`<div class="bm" style="margin:0 0 2px 4px">${esc(m.who||'')}</div>`:''}${talkBody(m)}<div class="bm">${m.mine&&!T.grp&&m.n>1?`${m.n}人に送信${m.label?'（'+esc(m.label)+'）':''}　`:''}${m.mine&&m.who&&m.who!==ME.name?esc(m.who)+'　':''}${m.wait?(m.x&&m.x.soon?`<span class="tag amber" data-soon="${m.x.at}">送信待ち</span>`:'<span class="tag amber">予約 '+lwTime(m.at)+'</span>'):lwTime(m.at)}${talkReadMark(m,T)}${m.ng?' <span style="color:var(--red)">届いていません</span>':''}${talkOps(m)}</div>${talkMarkHtml(m)}${talkReact(m)}</div>`).join('')}</div>
@@ -1831,7 +1833,7 @@ async function talkSend(now){const t=$('#talkIn').value.trim();if(!t&&!TALK_IMG)
   let at=0;if($('#talkRes')&&$('#talkRes').checked){const v=$('#talkAt').value;if(!v){alert('予約する日時を入れてください');return;}at=new Date(v).getTime();if(at<=Date.now()){alert('予約は今より後の日時にしてください');return;}}const th=talkThreads(),T=th[TALK_SEL];if(!T)return;
   let body;if(T.grp&&TALK_SEL.startsWith('g:d:')){const names=TALK_SEL.slice(4).split('・');const all=names.includes('全員');const act=S.staffList.filter(x=>x.active);const senders=T.msgs.map(m=>(S.staffList.find(x=>normName(x.name)===normName(m.who))||{}).id).filter(Boolean);
     const ids=act.filter(x=>x.status!=='退職'&&(all||names.some(n=>deptsOf(x).includes(n)||x.role===n))).map(x=>x.id).map(String).filter((v,i,a)=>a.indexOf(v)===i&&v!==String(ME.id)&&act.some(x=>String(x.id)===v));if(!ids.length){alert('この部署に送れる職員がいません');return;}body={to:ids,text:t,at,label:T.name,group:TALK_SEL.slice(2),groupName:T.name};}
-  else if(T.grp){const uk=TALK_SEL.slice(4);const senders=T.msgs.map(m=>(S.staffList.find(x=>normName(x.name)===normName(m.who))||{}).id).filter(Boolean);const ids=(IDX.userByKey.get(uk)?lwUserStaffIds(uk):[]).concat(talkExtraOf(TALK_SEL,T)).map(String).filter((v,i,a)=>a.indexOf(v)===i&&v!==String(ME.id)&&S.staffList.some(x=>x.active&&String(x.id)===v));if(!ids.length){alert('このグループに送れる職員がいません');return;}body={to:ids,text:t,at,label:T.name,group:TALK_SEL.slice(2),groupName:T.name};}
+  else if(T.grp){const uk=TALK_SEL.slice(4);const senders=T.msgs.map(m=>(S.staffList.find(x=>normName(x.name)===normName(m.who))||{}).id).filter(Boolean);const ids=(TALK_SEL.startsWith('g:m:')?talkPickedIds(TALK_SEL):(IDX.userByKey.get(uk)?lwUserStaffIds(uk):[]).concat(talkExtraOf(TALK_SEL,T))).map(String).filter((v,i,a)=>a.indexOf(v)===i&&v!==String(ME.id)&&S.staffList.some(x=>x.active&&String(x.id)===v));if(!ids.length){alert('このグループに送れる職員がいません');return;}body={to:ids,text:t,at,label:T.name,group:TALK_SEL.slice(2),groupName:T.name};}
   else body={to:[TALK_SEL],text:t,at,label:'トーク'};
   if(TALK_REPLY&&body)body.text=`＞${TALK_REPLY.by}：${TALK_REPLY.text}\n`+(body.text||'');
   if(TALK_IMG){body.img=TALK_IMG;if(TALK_FNAME)body.fileName=TALK_FNAME;}if(!at&&!now)body.soon=true;
