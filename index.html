@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612032150">
+<meta name="build" content="202612040320">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -1829,8 +1829,16 @@ function talkNowConfirm(body,T){return new Promise(res=>{const names=body.to.map
   <p class="note" style="margin:10px 0">「確認して送信」を押すと、待機時間なしですぐに送ります（あとから取り消しできません）。</p>
   <div class="row" style="gap:10px;justify-content:flex-end"><button class="btn sub" data-a="0" style="font-size:16px">やめる</button><button class="btn" data-a="1" style="font-size:18px;padding:10px 20px">確認して送信</button></div></div>`;
   bg.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(a==null&&e.target!==bg)return;bg.remove();res(a==='1');};document.body.appendChild(bg);});}
+// 夜の送信の確認（2026/12/04）：21:00〜6:59 は「朝8:00に予約」「今すぐ送る」「やめる」を選ぶ。戻り値＝予約時刻／0（今送る）／null（やめる）
+function talkNightCheck(){const d=new Date(),h=d.getHours();if(h>=7&&h<21)return Promise.resolve(0);
+  const t=new Date(d);if(h>=21)t.setDate(t.getDate()+1);t.setHours(8,0,0,0);const lbl=(t.getMonth()+1)+'/'+t.getDate()+'（'+'日月火水木金土'[t.getDay()]+'）8:00';
+  return new Promise(res=>{const bg=document.createElement('div');bg.className='modalbg';
+  bg.innerHTML=`<div class="modalbox" style="max-width:520px;padding:20px"><h2 style="margin:0 0 8px;font-size:20px">🌙 夜の時間です</h2><p style="margin:0 0 6px;font-size:16px;line-height:1.6">いま送ると、相手のLINE WORKSにすぐ届きます。<b>LINE WORKSに届いたメッセージは、あとから消せません。</b></p><p style="margin:0 0 14px;font-size:16px">朝まで待って送りますか？</p><div style="display:flex;flex-direction:column;gap:10px"><button class="btn" data-a="r" style="font-size:17px;padding:12px">${lbl} に送る予約にする</button><button class="btn sub" data-a="n" style="font-size:15px">いますぐ送る</button><button class="btn sub" data-a="c" style="font-size:15px">やめる（送らない）</button></div></div>`;
+  bg.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;bg.remove();res(a==='r'?t.getTime():a==='n'?0:null);};document.body.appendChild(bg);});}
 async function talkSend(now){const t=$('#talkIn').value.trim();if(!t&&!TALK_IMG){$('#talkIn').focus();return;}if(now&&$('#talkRes')&&$('#talkRes').checked){alert('「すぐ送信」は予約と一緒に使えません。予約のチェックを外してください');return;}
-  let at=0;if($('#talkRes')&&$('#talkRes').checked){const v=$('#talkAt').value;if(!v){alert('予約する日時を入れてください');return;}at=new Date(v).getTime();if(at<=Date.now()){alert('予約は今より後の日時にしてください');return;}}const th=talkThreads(),T=th[TALK_SEL];if(!T)return;
+  let at=0;if($('#talkRes')&&$('#talkRes').checked){const v=$('#talkAt').value;if(!v){alert('予約する日時を入れてください');return;}at=new Date(v).getTime();if(at<=Date.now()){alert('予約は今より後の日時にしてください');return;}}// 夜（21時〜朝7時）に送ろうとしたら、すぐには送らず朝8:00の予約にするか聞く（2026/12/04 LINE WORKSに届いたものは消せないため）
+  if(!at){const nt=await talkNightCheck();if(nt===null)return;if(nt){at=nt;now=false;}}
+  const th=talkThreads(),T=th[TALK_SEL];if(!T)return;
   let body;if(T.grp&&TALK_SEL.startsWith('g:d:')){const names=TALK_SEL.slice(4).split('・');const all=names.includes('全員');const act=S.staffList.filter(x=>x.active);const senders=T.msgs.map(m=>(S.staffList.find(x=>normName(x.name)===normName(m.who))||{}).id).filter(Boolean);
     const ids=act.filter(x=>x.status!=='退職'&&(all||names.some(n=>deptsOf(x).includes(n)||x.role===n))).map(x=>x.id).map(String).filter((v,i,a)=>a.indexOf(v)===i&&v!==String(ME.id)&&act.some(x=>String(x.id)===v));if(!ids.length){alert('この部署に送れる職員がいません');return;}body={to:ids,text:t,at,label:T.name,group:TALK_SEL.slice(2),groupName:T.name};}
   else if(T.grp){const uk=TALK_SEL.slice(4);const senders=T.msgs.map(m=>(S.staffList.find(x=>normName(x.name)===normName(m.who))||{}).id).filter(Boolean);const ids=(TALK_SEL.startsWith('g:m:')?talkPickedIds(TALK_SEL):(IDX.userByKey.get(uk)?lwUserStaffIds(uk):[]).concat(talkExtraOf(TALK_SEL,T))).map(String).filter((v,i,a)=>a.indexOf(v)===i&&v!==String(ME.id)&&S.staffList.some(x=>x.active&&String(x.id)===v));if(!ids.length){alert('このグループに送れる職員がいません');return;}body={to:ids,text:t,at,label:T.name,group:TALK_SEL.slice(2),groupName:T.name};}
