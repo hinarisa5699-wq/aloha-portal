@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612041250">
+<meta name="build" content="202612061105">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -2885,6 +2885,11 @@ async function kpSync(){
 // カイポケから更新のあと、アロハハウスアプリの取り込み（拡張機能「アロハハウス カイポケ記録同期」の「すべてまとめて」＋来月の予定）も続けて行う 2026/11/25
 function kpHouseSync(){let id='';try{id=localStorage.getItem('hc_ext_id')||'';}catch(e){}
   if(!id||!window.chrome||!chrome.runtime||!chrome.runtime.sendMessage){kpLog('アロハハウスアプリ：このPCの拡張機能「アロハハウス カイポケ記録同期」（1.6.5以上）が見つからないので、ハウスの予定は更新していません。');return;}
+  // 取り込みがまだ動いているあいだは新しく始めない（重なると前の回が途中で止まり、最後の「ポータルのトーク」が取り込まれない）2026/12/06
+  try{chrome.runtime.sendMessage(id,{type:'allStatus'},v=>{const run=v&&v.running?Date.parse(v.running):0,last=v&&v.last&&v.last.at?Date.parse(v.last.at):0;
+    if(!chrome.runtime.lastError&&run&&run>last&&Date.now()-run<20*60*1000){kpLog('アロハハウスアプリはいま取り込み中です（'+new Date(run).toLocaleTimeString('ja-JP')+'に始まった分）。終わるまで待ってください。新しくは始めていません。');return;}
+    kpHouseRun(id);});}catch(e){kpHouseRun(id);}}
+function kpHouseRun(id){
   try{chrome.runtime.sendMessage(id,{type:'runAll'},r=>{if(chrome.runtime.lastError||!r||!r.ok){kpLog('アロハハウスアプリ：取り込みを始められませんでした（拡張機能を1.6.5にしてください）');return;}
     kpLog('アロハハウスアプリ：取り込み（すべてまとめて・今月と来月の予定）を裏で始めました。数分かかります。終わったらここに出ます。');
     let n=0;const tick=()=>{if(++n>80){kpLog('アロハハウスアプリ：まだ終わっていません（拡張機能の同期画面で確認してください）');return;}
