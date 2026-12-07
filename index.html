@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612071430">
+<meta name="build" content="202612071905">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -804,7 +804,11 @@ function render(){
   if(TAB==='docs') docsLoad();
   loadPhotos();
 }
-function lineBadge(){const n=myLine().filter(m=>isImp(m)&&daysTo(m.date)>=-2).length;return n?` <span class="tag red">${n}</span>`:'';}
+// 業務連絡のバッジ：重要（3日以内）のうち、まだ業務連絡のページで見ていないものだけ数える。ページを開いたら確認したことにして消す 2026/12/07
+const lineStamp=m=>String(m.date||'')+' '+String(m.time||'');
+function lineSeenGet(){try{return localStorage.getItem('lineSeen_'+(ME&&ME.id))||'';}catch(e){return '';}}
+function lineSeenMark(){try{const l=myLine().map(lineStamp).sort();const v=l[l.length-1]||'';if(v>lineSeenGet())localStorage.setItem('lineSeen_'+(ME&&ME.id),v);}catch(e){}}
+function lineBadge(){if(TAB==='line')lineSeenMark();const seen=lineSeenGet();const n=myLine().filter(m=>isImp(m)&&daysTo(m.date)>=-2&&lineStamp(m)>seen).length;return n?` <span class="tag red">${n}</span>`:'';}
 
 // ===== トップ =====
 // お知らせは、あて先の部署の人と幹部だけ。指示書のお知らせは看護の管理者にも出す（管理者でも、ほかの部署あては出さない）
