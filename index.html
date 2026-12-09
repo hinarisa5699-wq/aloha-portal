@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612092345">
+<meta name="build" content="202612100100">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -1040,7 +1040,7 @@ function userDetail(u){
     ...photosOf(u).map(p=>({at:localAt(p.at),album:p.src==='LINEアルバム',html:`<span class="tag blue">写真</span> ${esc(p.type)}${p.src==='LINEアルバム'?' <span class="note">LINEアルバムから取り込み</span>':p.by?` <span class="note">${esc(p.by)}</span>`:''}`}))].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,60);
   return `<div class="card"><div class="row" style="align-items:flex-start">${face?photoImg(face,'width:96px;height:96px;object-fit:cover;object-position:center top;border-radius:10px'):'<div style="width:96px;height:96px;border-radius:10px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:12px">顔写真なし</div>'}
   <div><h2 style="margin:0">${esc(u.name)} 様</h2><div class="note">${esc(u.kana)}</div><div style="margin-top:6px">${u.depts.map(d=>`<span class="tag green">${esc(d)}</span>`).join('')}${u.kubun.map(d=>`<span class="tag">${esc(d)}</span>`).join('')}${u.jogen>0?'<span class="tag blue">上限管理</span>':''}</div>
-  <div class="row" style="margin-top:8px"><button class="btn sub" onclick="go('camera',{autoCam:1,camUser:'${esc(u.key)}'})">この方の写真を撮る</button></div></div></div></div>
+  <div class="row" style="margin-top:8px"><button class="btn sub" onclick="go('camera',{autoCam:1,camUser:'${esc(u.key)}'})">この方の写真を撮る</button><button class="btn sub" onclick="openUserTalk('${esc(u.key)}')">💬 この方の担当グループのトーク</button></div></div></div></div>
   ${idouUserCard(u)}<div class="card"><h2>基本情報</h2><dl class="kv">
   <dt>生年月日</dt><dd>${u.birth?`${u.birth.replace(/-/g,'/')}（${ageOn(u.birth,TODAY)}歳）`:'—'}</dd><dt>性別</dt><dd>${esc(u.sex)||'—'}</dd>
   <dt>要介護度</dt><dd>${esc(u.kaigodo)||'—'} ${u.ninteiStatus==='申請中'?'<span class="tag amber">申請中</span>':''}</dd><dt>認定有効期限</dt><dd>${ex(u.ninteiEnd)}</dd>
@@ -1050,10 +1050,57 @@ function userDetail(u){
   <dt>障害 負担上限</dt><dd>${u.jogen!=null?u.jogen.toLocaleString()+'円':'—'}</dd>
   <dt>関わる職員</dt><dd>${staffSeen.map(s=>`<span class="tag">${esc(s)}</span>`).join('')||'<span class="note">予定データなし</span>'}</dd>${manInfoRows(u)}</dl>${manInfoForm(u)}</div>
   ${hoCardHtml(u)}
-  <div class="card"><h2>今後の予定</h2>${vs.length?`<table><tr><th>日付</th><th>時間</th><th>種別</th><th>担当</th><th>内容</th></tr>${vs.map(v=>`<tr><td>${md(v.date)}</td><td>${v.start}〜${v.end}</td><td><span class="tag ${v.src==='訪看'?'blue':v.src==='デイ'?'':v.src==='他社'||v.src==='手入力'?'gray':'green'}">${v.src}</span></td><td>${esc(v.staff||SRC_OFFICE[v.src]||'')}</td><td class="note">${esc(v.service)}${v._man&&canManual()?` <a href="#" style="color:var(--red)" onclick="manPlanDel('${esc(u.key)}','${v.id}');return false">消す</a>`:''}</td></tr>`).join('')}</table>`:'<p class="note">取り込んだ予定の中に、今日以降の予定はありません。</p>'}${manPlanForm(u)}</div>
+  <div class="card"><h2>今後の予定</h2>${vs.length?`<table><tr><th>日付</th><th>時間</th><th>種別</th><th>担当</th><th>内容</th></tr>${vs.map(v=>`<tr><td>${md(v.date)}</td><td>${v.start}〜${v.end}</td><td><span class="tag ${v.src==='訪看'?'blue':v.src==='デイ'?'':v.src==='他社'||v.src==='手入力'||v.src==='トーク'?'gray':'green'}">${v.src}</span></td><td>${esc(v.staff||SRC_OFFICE[v.src]||'')}</td><td class="note">${esc(v.service)}${v._man&&canManual()?` <a href="#" style="color:var(--red)" onclick="manPlanDel('${esc(u.key)}','${v.id}');return false">消す</a>`:''}</td></tr>`).join('')}</table>`:'<p class="note">取り込んだ予定の中に、今日以降の予定はありません。</p>'}${manPlanForm(u)}</div>
   <div class="card"><h2>履歴 <span class="note">LINEの連絡・写真</span></h2>${hist.length?hist.map(h=>`<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span class="note">${h.album?'以前の写真':`${h.at.slice(5,10).replace('-','/')} ${h.at.slice(11)}`}</span>　${h.html}</div>`).join(''):'<p class="note">まだ履歴はありません。</p>'}</div>
   <div class="card"><h2>写真</h2>${photoGrid(photosOf(u))}</div>`;
 }
+// ===== 利用者グループのトークから、予定と引き継ぎを自動で入れる（2026/12/10） =====
+// 日付（12/11・12月11日・明日・明後日・来週月曜 など）がある文 → その利用者の「今後の予定」（extra '#manualPlan'、src:トーク）
+// 予定変更・お薬・入院・ショートなどの連絡 → その利用者の「引き継ぎ」
+// 幹部・管理者・事務がポータルを開いたとき（トークを読み込んだとき）に入れる。入れたトークは '#talkAuto' に記録して二度入れない。
+const TA_FROM='2026-12-09';
+const TA_HO_RE=/変更|中止|キャンセル|お休み|休み|欠席|入院|退院|ショート|お泊り|薬|処方|発熱|熱が|転倒|受診|往診|救急|搬送|ケガ|怪我|見学|担当者会議|区変|入所|退所|再開|終了|亡くな|逝去|インフル|コロナ|感染|体調不良|追加/;
+const TA_WD={'日':0,'月':1,'火':2,'水':3,'木':4,'金':5,'土':6};
+function taBase(at){const d=new Date(at);d.setHours(0,0,0,0);return d;}
+function taIso(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function taDates(s,at){
+  const t=String(s).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/／/g,'/');const base=taBase(at);const out=[];
+  const add=(d,i,len)=>{if(!d||isNaN(d))return;out.push({date:taIso(d),i,len});};
+  const ymd=(m,d)=>{let y=base.getFullYear();let dt=new Date(y,m-1,d);if(dt<new Date(base.getTime()-60*864e5))dt=new Date(y+1,m-1,d);return dt.getMonth()===m-1?dt:null;};
+  let m;const re1=/(\d{1,2})\s*[\/月]\s*(\d{1,2})\s*日?/g;while((m=re1.exec(t))){const mo=+m[1],da=+m[2];if(mo>=1&&mo<=12&&da>=1&&da<=31)add(ymd(mo,da),m.index,m[0].length);}
+  const re2=/明後日|あさって|明日|あした/g;while((m=re2.exec(t))){const n=/明後日|あさって/.test(m[0])?2:1;add(new Date(base.getTime()+n*864e5),m.index,m[0].length);}
+  const re3=/(来週|再来週|今週)?\s*の?\s*([日月火水木金土])曜(日)?/g;while((m=re3.exec(t))){const wd=TA_WD[m[2]];if(wd==null)continue;const bw=base.getDay();let diff=(wd-bw+7)%7;if(m[1]==='来週')diff=((wd+7)-bw)+(bw===0?-7:0);else if(m[1]==='再来週')diff=((wd+14)-bw)+(bw===0?-7:0);else if(!m[1]&&diff===0)diff=0;
+    if(m[1]==='来週'||m[1]==='再来週'){const mon=new Date(base);mon.setDate(base.getDate()-((bw+6)%7)+(m[1]==='来週'?7:14));const d=new Date(mon);d.setDate(mon.getDate()+((wd+6)%7));add(d,m.index,m[0].length);}else add(new Date(base.getTime()+diff*864e5),m.index,m[0].length);}
+  // 同じ文の中で「12/11（金）」のように日付と曜日が並ぶときは日付だけ
+  out.sort((a,b)=>a.i-b.i);const res=[];for(const o of out){const p=res[res.length-1];if(p&&o.i<=p.i+p.len+4){continue;}res.push(o);}return res;}
+function taTime(s){const t=String(s).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/：/g,':').replace(/ＰＭ|ｐｍ/g,'PM');let m=t.match(/(PM|pm|午後)?\s*(\d{1,2}):(\d{2})/);if(m&&+m[2]<24){let h=+m[2];if(m[1]&&h<12)h+=12;return `${String(h).padStart(2,'0')}:${m[3]}`;}m=t.match(/(午前|午後)?\s*(\d{1,2})\s*時\s*(半|(\d{1,2})\s*分)?/);if(m){let h=+m[2];if(m[1]==='午後'&&h<12)h+=12;if(h>23)return '';const mi=m[3]==='半'?'30':m[4]?m[4].padStart(2,'0'):'00';return `${String(h).padStart(2,'0')}:${mi}`;}return '';}
+function taClean(text){return String(text||'').split('\n').filter(l=>!/^\s*[＞>]/.test(l)).join('\n').replace(/\*\*|__|~~/g,'').trim();}
+function taSentences(t){return t.replace(/([。！!？?\n])/g,'$1\u0001').split('\u0001').map(x=>x.trim()).filter(Boolean);}
+function taExtract(m){
+  const k=String(m.group||'').slice(2);const u=IDX.userByKey.get(k);if(!u)return null;
+  const body=taClean(m.text);if(!body)return null;
+  const plans=[];const seen=new Set();
+  for(const s of taSentences(body)){for(const d of taDates(s,m.at)){if(d.date<taIso(taBase(m.at)))continue;const key=d.date+s;if(seen.has(key))continue;seen.add(key);
+    plans.push({id:'t'+m.id+'_'+plans.length,date:d.date,start:taTime(s),end:'',who:'トーク：'+(m.by||''),text:s.replace(/\s+/g,' ').slice(0,80),by:m.by||'',talk:m.id});}}
+  const ho=TA_HO_RE.test(body)?{text:`【トークより ${m.by||''} ${localAt(new Date(m.at).toISOString())}】\n${body.slice(0,400)}`,until:plans.length?plans.map(p=>p.date).sort().slice(-1)[0]:''}:null;
+  return {u,plans,ho};}
+let TA_RUN=false;
+async function talkAutoExtract(dry){
+  if(TA_RUN||!canManual()||!LWQ||!Array.isArray(LWQ.list))return;TA_RUN=true;try{
+  const done=Object.assign({},(S.extra||{})['#talkAuto']||{});const from=new Date(TA_FROM+'T00:00').getTime();
+  const todo=LWQ.list.filter(m=>String(m.group||'').startsWith('u:')&&m.status==='sent'&&m.at>=from&&!done[m.id]&&String(m.text||'').trim());
+  if(!todo.length)return dry?[]:undefined;const res=[];let planAdded=0;
+  const ex=Object.assign({},(S.extra||{})['#manualPlan']||{});
+  for(const m of todo){const r=taExtract(m);done[m.id]=Date.now();if(!r)continue;res.push({u:r.u.name,plans:r.plans.map(p=>p.date+' '+p.start+' '+p.text),ho:!!r.ho});
+    if(dry)continue;
+    if(r.plans.length){const l=(ex[r.u.key]||[]).slice();for(const p of r.plans)if(!l.some(x=>x.id===p.id)){l.push(p);planAdded++;}ex[r.u.key]=l;}
+    if(r.ho){try{const it=await api('hoAdd',{userKey:r.u.key,text:r.ho.text,until:r.ho.until},true);if(Array.isArray(HO))HO.push(it);}catch(e){}}}
+  if(dry)return res;
+  const lim=Date.now()-90*864e5;Object.keys(done).forEach(id=>{if(done[id]<lim)delete done[id];});
+  S.extra['#talkAuto']=done;if(planAdded)S.extra['#manualPlan']=ex;
+  try{await save('extra');}catch(e){}
+  if(TAB==='users')render();
+  }finally{TA_RUN=false;}}
 // ===== 利用者ごとの引き継ぎ（職員同士のメモ）と、基本情報・今後の予定の手入力 =====
 let HO=null;
 async function hoLoad(){try{HO=await api('hoList',{},true);}catch(e){HO={err:e.message};}if(TAB==='users'||TAB==='home')render();}
@@ -1088,7 +1135,7 @@ function hoHomeCard(){
 const canManual=()=>isMgr()||isOffice();
 const MAN_FIELDS=[['tel','電話'],['doctor','主治医'],['keyperson','キーパーソン・家族'],['memo','その他のメモ']];
 const manOf=k=>((S.extra||{})['#manual']||{})[k]||{};
-const manPlans=k=>(((S.extra||{})['#manualPlan']||{})[k]||[]).map(p=>Object.assign({},p,{src:'手入力',staff:p.who||'',service:p.text,_man:1}));
+const manPlans=k=>(((S.extra||{})['#manualPlan']||{})[k]||[]).map(p=>Object.assign({},p,{src:p.talk?'トーク':'手入力',staff:p.who||'',service:p.text,_man:1}));
 function manInfoRows(u){const m=manOf(u.key);return MAN_FIELDS.filter(([f])=>m[f]).map(([f,l])=>`<dt>${l}</dt><dd style="white-space:pre-wrap">${esc(m[f])}</dd>`).join('');}
 function manInfoForm(u){if(!canManual())return '';const m=manOf(u.key);const k=esc(u.key);
   if(STATE.manEdit!==u.key)return `<button class="btn sub" style="margin-top:8px" onclick="STATE.manEdit='${k}';render()">基本情報を手で入れる・直す</button>`;
@@ -1642,7 +1689,7 @@ async function delItem(k,id){if(!confirm('削除しますか？'))return;S[k]=S[
 
 // ===== LINE WORKS送信（幹部・管理者） =====
 let LWQ=null;
-async function lwLoad(){try{const r=await api('lwList',{},true);LWQ=r;try{localStorage.setItem('lwq_'+ME.id,JSON.stringify(Object.assign({},r,{list:(r.list||[]).slice().sort((a,b)=>b.at-a.at).slice(0,400)})));}catch(e){}}catch(e){if(!LWQ||LWQ.err)LWQ={err:e.message,list:[]};}
+async function lwLoad(){try{const r=await api('lwList',{},true);LWQ=r;setTimeout(()=>talkAutoExtract().catch(()=>{}),0);try{localStorage.setItem('lwq_'+ME.id,JSON.stringify(Object.assign({},r,{list:(r.list||[]).slice().sort((a,b)=>b.at-a.at).slice(0,400)})));}catch(e){}}catch(e){if(!LWQ||LWQ.err)LWQ={err:e.message,list:[]};}
   for(const x of (LWQ&&LWQ.list)||[])if(x.status==='wait'&&x.soon&&x.by===ME.name&&!TALK_FL.has(x.id)){TALK_FL.add(x.id);talkFlushLater(x.at);}const b=$('#lwHist');if(b)b.innerHTML=lwHistHtml();talkPaint();const ib=$('#lwInbox');if(ib)ib.outerHTML=lwInboxCard();talkBadge();}
 // ===== トーク：あて先の職員ごとに、送った文・届いた返信を吹き出しで並べ、そこから返信できる =====
 let TALK_SEL='';
@@ -1756,6 +1803,7 @@ function talkUserSearch(v){
   const list=S.users.filter(u=>normName(u.name).includes(q)||kata(normName(u.kana)).includes(qk)||kata(normName(u.name)).includes(qk)).slice(0,12);
   box.innerHTML=list.length?list.map(u=>`<button class="btn sub" style="margin:4px 4px 0 0;padding:4px 10px" onclick="talkNewGKey('${esc(u.key)}')">${esc(u.name)}</button>`).join(''):'<p class="note">見つかりません</p>';
 }
+function openUserTalk(key){go('talk');setTimeout(()=>{talkNewGKey(key);},60);}
 function talkNewGKey(key){const u=IDX.userByKey.get(key);if(!u)return;const k='g:u:'+u.key;TALK_NEW[k]={name:u.name+' 様の担当',grp:true};TALK_SEL=k;STATE.talkKind='g';STATE.talkChat=true;talkPaint();}
 function talkNewG(v){const u=S.users.find(x=>normName(x.name)===normName(v));if(!u){alert('利用者が見つかりません。一覧から選んでください');return;}const k='g:u:'+u.key;TALK_NEW[k]={name:u.name+' 様の担当',grp:true};TALK_SEL=k;STATE.talkKind='g';STATE.talkChat=true;talkPaint();}
 function lwInboxCard(){
