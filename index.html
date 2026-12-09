@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612100845">
+<meta name="build" content="202612100855">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -1085,22 +1085,18 @@ function taExtract(m){
   const ho=TA_HO_RE.test(body)?{text:`【トークより ${m.by||''} ${localAt(new Date(m.at).toISOString())}】\n${body.slice(0,400)}`,until:plans.length?plans.map(p=>p.date).sort().slice(-1)[0]:''}:null;
   return {u,plans,ho};}
 let TA_RUN=false;
-async function talkAutoExtract(dry){
+async function talkAutoExtract(){
+  // 2026/12/10 二重に入らないよう、サーバー（talkAuto）で1件ずつ印を付けて入れる。引き継ぎの書き手は「トークから自動」
   if(TA_RUN||!canManual()||!LWQ||!Array.isArray(LWQ.list))return;TA_RUN=true;try{
-  const done=Object.assign({},(S.extra||{})['#talkAuto']||{});const from=new Date(TA_FROM+'T00:00').getTime();
+  const done=(S.extra||{})['#talkAuto']||{};const from=new Date(TA_FROM+'T00:00').getTime();
   const todo=LWQ.list.filter(m=>String(m.group||'').startsWith('u:')&&(m.status==='sent'||m.status==='part')&&m.at>=from&&!done[m.id]&&String(m.text||'').trim());
-  if(!todo.length)return dry?[]:undefined;const res=[];let planAdded=0;
-  const ex=Object.assign({},(S.extra||{})['#manualPlan']||{});
-  for(const m of todo){const r=taExtract(m);done[m.id]=Date.now();if(!r)continue;res.push({u:r.u.name,plans:r.plans.map(p=>p.date+' '+p.start+' '+p.text),ho:!!r.ho});
-    if(dry)continue;
-    if(r.plans.length){const l=(ex[r.u.key]||[]).slice();for(const p of r.plans)if(!l.some(x=>x.id===p.id)){l.push(p);planAdded++;}ex[r.u.key]=l;}
-    if(r.ho){try{const it=await api('hoAdd',{userKey:r.u.key,text:r.ho.text,until:r.ho.until},true);if(Array.isArray(HO))HO.push(it);}catch(e){}}}
-  if(dry)return res;
-  const lim=Date.now()-90*864e5;Object.keys(done).forEach(id=>{if(done[id]<lim)delete done[id];});
-  S.extra['#talkAuto']=done;if(planAdded)S.extra['#manualPlan']=ex;
-  try{await save('extra');}catch(e){}
-  if(TAB==='users')render();
-  }finally{TA_RUN=false;}}
+  if(!todo.length)return;
+  const items=todo.map(m=>{const r=taExtract(m);return r?{msgId:m.id,userKey:r.u.key,plans:r.plans,ho:r.ho}:{msgId:m.id};});
+  const r=await api('talkAuto',{items},true);if(!r)return;
+  S.extra=S.extra||{};if(r.talkAuto)S.extra['#talkAuto']=r.talkAuto;if(r.manualPlan)S.extra['#manualPlan']=r.manualPlan;
+  if(r.added&&r.added.length){HO=null;if(TAB==='users'||TAB==='home')render();}
+  }catch(e){}finally{TA_RUN=false;}}
+const hoBy=x=>/^【トークより/.test(String(x.text||''))?'トークから自動':(x.by||'');
 // ===== 利用者ごとの引き継ぎ（職員同士のメモ）と、基本情報・今後の予定の手入力 =====
 let HO=null;
 async function hoLoad(){try{HO=await api('hoList',{},true);}catch(e){HO={err:e.message};}if(TAB==='users'||TAB==='home')render();}
@@ -1112,7 +1108,7 @@ function hoCardHtml(u){
   ${HO.err?`<p class="note" style="color:var(--red)">${esc(HO.err)}</p>`:''}
   <textarea id="hoT" rows="3" placeholder="例：11/20から朝の薬が変わりました（○○錠→△△錠）"></textarea>
   <div class="row" style="margin-top:6px"><label class="note">いつまでの話か（なくてもOK）<input type="date" id="hoU"></label><button class="btn" onclick="hoAdd('${k}')">引き継ぎを書く</button></div>
-  ${list.length?list.map(x=>{const old=x.until&&x.until<TODAY_ISO;return `<div style="padding:8px 0;border-top:1px solid var(--line);${old?'opacity:.5':''}"><div class="note">${esc(localAt(x.at))}　${esc(x.by)}${x.until?`　<span class="tag ${old?'gray':'amber'}">${md(x.until)}まで</span>`:''}${(isExec()||String(x.byId)===String(ME.id))?`　<a href="#" style="color:var(--red)" onclick="hoDel('${x.id}');return false">消す</a>`:''}</div><div style="white-space:pre-wrap">${esc(x.text)}</div>${hoReactHtml(x)}</div>`;}).join(''):'<p class="note">まだ引き継ぎはありません。</p>'}</div>`;
+  ${list.length?list.map(x=>{const old=x.until&&x.until<TODAY_ISO;return `<div style="padding:8px 0;border-top:1px solid var(--line);${old?'opacity:.5':''}"><div class="note">${esc(localAt(x.at))}　${esc(hoBy(x))}${x.until?`　<span class="tag ${old?'gray':'amber'}">${md(x.until)}まで</span>`:''}${(isExec()||String(x.byId)===String(ME.id))?`　<a href="#" style="color:var(--red)" onclick="hoDel('${x.id}');return false">消す</a>`:''}</div><div style="white-space:pre-wrap">${esc(x.text)}</div>${hoReactHtml(x)}</div>`;}).join(''):'<p class="note">まだ引き継ぎはありません。</p>'}</div>`;
 }
 async function hoAdd(key){const t=($('#hoT').value||'').trim();if(!t){alert('内容を書いてください');return;}
   try{const it=await api('hoAdd',{userKey:key,text:t,until:$('#hoU').value||''});if(Array.isArray(HO))HO.push(it);}catch(e){alert(e.message);return;}render();}
@@ -1129,7 +1125,7 @@ function hoHomeCard(){
   const from=iso(new Date(TODAY.getTime()-7*864e5));const mine=new Set((isMgr()||isOffice())?[]:[...(MYUSERS||[])]);
   const list=HO.filter(x=>x.at.slice(0,10)>=from&&(!x.until||x.until>=TODAY_ISO)&&(isMgr()||isOffice()?true:mine.has(x.userKey))).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,15);
   if(!list.length)return '';
-  return `<div class="card"><h2>引き継ぎ（この1週間）</h2>${list.map(x=>{const u=S.users.find(y=>y.key===x.userKey);return `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="note">${esc(localAt(x.at))}　${esc(x.by)}　→ <a href="#" onclick="SEL='${esc(x.userKey)}';go('users');return false"><b>${esc(u?u.name:'')} 様</b></a>${x.until?`　<span class="tag amber">${md(x.until)}まで</span>`:''}${hoUnread(x)?'　<span class="tag red">未確認</span>':''}</div><div style="white-space:pre-wrap">${esc(x.text)}</div>${hoReactHtml(x)}</div>`;}).join('')}</div>`;
+  return `<div class="card"><h2>引き継ぎ（この1週間）</h2>${list.map(x=>{const u=S.users.find(y=>y.key===x.userKey);return `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="note">${esc(localAt(x.at))}　${esc(hoBy(x))}　→ <a href="#" onclick="SEL='${esc(x.userKey)}';go('users');return false"><b>${esc(u?u.name:'')} 様</b></a>${x.until?`　<span class="tag amber">${md(x.until)}まで</span>`:''}${hoUnread(x)?'　<span class="tag red">未確認</span>':''}</div><div style="white-space:pre-wrap">${esc(x.text)}</div>${hoReactHtml(x)}</div>`;}).join('')}</div>`;
 }
 // 手入力：管理者・事務が、基本情報の追加項目と今後の予定を入れる（extra '#manual'／'#manualPlan'）
 const canManual=()=>isMgr()||isOffice();
@@ -1148,7 +1144,7 @@ function manPlanForm(u){if(!canManual())return '';const k=esc(u.key);
 async function manPlanAdd(k){const d=$('#mpD').value,t=($('#mpT').value||'').trim();if(!d||!t){alert('日付と内容を入れてください');return;}
   const ex=S.extra['#manualPlan']=Object.assign({},S.extra['#manualPlan']||{});const l=(ex[k]||[]).slice();l.push({id:newId(),date:d,start:$('#mpS').value||'',end:$('#mpE').value||'',who:($('#mpW').value||'').trim(),text:t,by:ME.name});
   ex[k]=l.filter(p=>p.date>=iso(new Date(TODAY.getTime()-30*864e5)));try{await save('extra');}catch(e){return;}render();}
-async function manPlanDel(k,id){if(!confirm('この予定を消しますか？'))return;const ex=S.extra['#manualPlan']=Object.assign({},S.extra['#manualPlan']||{});ex[k]=(ex[k]||[]).filter(p=>p.id!==id);try{await save('extra');}catch(e){return;}render();}
+async function manPlanDel(k,id){if(!confirm('この予定を消しますか？'))return;const ex=S.extra['#manualPlan']=Object.assign({},S.extra['#manualPlan']||{});ex[k]=(ex[k]||[]).filter(p=>p.id!==id);if(String(id).startsWith('t')){S.extra['#talkPlanDel']=[...(S.extra['#talkPlanDel']||[]),id];}try{await save('extra');}catch(e){return;}render();}
 function photoGrid(list){
   if(!list.length) return '<p class="note">まだ写真はありません。</p>';
   return `<div class="photos">${list.map(p=>`<div class="photo">${photoImg(p,'',true)}<b style="color:var(--ink)">${esc(p.type)}</b><br>${p.src==='LINEアルバム'?'LINEアルバムから取り込み':`${new Date(p.at).toLocaleString('ja-JP',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}${p.by?'<br>'+esc(p.by):''}`}<br><a href="#" onclick="dlPhoto('${p.id}');return false">保存</a>　<a href="#" onclick="printPhoto('${p.id}');return false">印刷</a>${isOffice()?`　<a href="#" onclick="delPhoto('${p.id}');return false" style="color:var(--red)">削除</a>`:''}</div>`).join('')}</div>`;
