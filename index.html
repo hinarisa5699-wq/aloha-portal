@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612100110">
+<meta name="build" content="202612100120">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -1067,12 +1067,12 @@ function taDates(s,at){
   const t=String(s).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/／/g,'/');const base=taBase(at);const out=[];
   const add=(d,i,len)=>{if(!d||isNaN(d))return;out.push({date:taIso(d),i,len});};
   const ymd=(m,d)=>{let y=base.getFullYear();let dt=new Date(y,m-1,d);if(dt<new Date(base.getTime()-60*864e5))dt=new Date(y+1,m-1,d);return dt.getMonth()===m-1?dt:null;};
-  let m;const re1=/(\d{1,2})\s*[\/月]\s*(\d{1,2})\s*日?/g;while((m=re1.exec(t))){const mo=+m[1],da=+m[2];if(mo>=1&&mo<=12&&da>=1&&da<=31)add(ymd(mo,da),m.index,m[0].length);}
+  let m;const re1=/(\d{1,2})\s*[\/月]\s*(\d{1,2})\s*日?/g;while((m=re1.exec(t))){const mo=+m[1],da=+m[2];if(mo>=1&&mo<=12&&da>=1&&da<=31){add(ymd(mo,da),m.index,m[0].length);if(out.length)out[out.length-1].md=1;}}
   const re2=/明後日|あさって|明日|あした/g;while((m=re2.exec(t))){const n=/明後日|あさって/.test(m[0])?2:1;add(new Date(base.getTime()+n*864e5),m.index,m[0].length);}
   const re3=/(来週|再来週|今週)?\s*の?\s*([日月火水木金土])曜(日)?/g;while((m=re3.exec(t))){const wd=TA_WD[m[2]];if(wd==null)continue;const bw=base.getDay();let diff=(wd-bw+7)%7;if(m[1]==='来週')diff=((wd+7)-bw)+(bw===0?-7:0);else if(m[1]==='再来週')diff=((wd+14)-bw)+(bw===0?-7:0);else if(!m[1]&&diff===0)diff=0;
     if(m[1]==='来週'||m[1]==='再来週'){const mon=new Date(base);mon.setDate(base.getDate()-((bw+6)%7)+(m[1]==='来週'?7:14));const d=new Date(mon);d.setDate(mon.getDate()+((wd+6)%7));add(d,m.index,m[0].length);}else add(new Date(base.getTime()+diff*864e5),m.index,m[0].length);}
-  // 同じ文の中で「12/11（金）」のように日付と曜日が並ぶときは日付だけ
-  out.sort((a,b)=>a.i-b.i);const res=[];for(const o of out){const p=res[res.length-1];if(p&&o.i<=p.i+p.len+4){continue;}res.push(o);}return res;}
+  // 文の中に「12/14」のような日付があれば、日付だけを使う（曜日・明日などは「12/14（月）」の添え書きや「来週から」の説明のため）
+  const hasMD=out.some(o=>o.md);const res=[];const seenD=new Set();for(const o of out.sort((a,b)=>a.i-b.i)){if(hasMD&&!o.md)continue;if(seenD.has(o.date))continue;seenD.add(o.date);res.push(o);}return res;}
 function taTime(s){const t=String(s).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/：/g,':').replace(/ＰＭ|ｐｍ/g,'PM');let m=t.match(/(PM|pm|午後)?\s*(\d{1,2}):(\d{2})/);if(m&&+m[2]<24){let h=+m[2];if(m[1]&&h<12)h+=12;return `${String(h).padStart(2,'0')}:${m[3]}`;}m=t.match(/(午前|午後)?\s*(\d{1,2})\s*時\s*(半|(\d{1,2})\s*分)?/);if(m){let h=+m[2];if(m[1]==='午後'&&h<12)h+=12;if(h>23)return '';const mi=m[3]==='半'?'30':m[4]?m[4].padStart(2,'0'):'00';return `${String(h).padStart(2,'0')}:${mi}`;}return '';}
 function taClean(text){return String(text||'').split('\n').filter(l=>!/^\s*[＞>]/.test(l)).join('\n').replace(/\*\*|__|~~/g,'').trim();}
 function taSentences(t){return t.replace(/([。！!？?\n])/g,'$1\u0001').split('\u0001').map(x=>x.trim()).filter(Boolean);}
