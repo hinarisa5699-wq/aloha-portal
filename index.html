@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612100100">
+<meta name="build" content="202612100110">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -1088,7 +1088,7 @@ let TA_RUN=false;
 async function talkAutoExtract(dry){
   if(TA_RUN||!canManual()||!LWQ||!Array.isArray(LWQ.list))return;TA_RUN=true;try{
   const done=Object.assign({},(S.extra||{})['#talkAuto']||{});const from=new Date(TA_FROM+'T00:00').getTime();
-  const todo=LWQ.list.filter(m=>String(m.group||'').startsWith('u:')&&m.status==='sent'&&m.at>=from&&!done[m.id]&&String(m.text||'').trim());
+  const todo=LWQ.list.filter(m=>String(m.group||'').startsWith('u:')&&(m.status==='sent'||m.status==='part')&&m.at>=from&&!done[m.id]&&String(m.text||'').trim());
   if(!todo.length)return dry?[]:undefined;const res=[];let planAdded=0;
   const ex=Object.assign({},(S.extra||{})['#manualPlan']||{});
   for(const m of todo){const r=taExtract(m);done[m.id]=Date.now();if(!r)continue;res.push({u:r.u.name,plans:r.plans.map(p=>p.date+' '+p.start+' '+p.text),ho:!!r.ho});
