@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612092335">
+<meta name="build" content="202612092345">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -972,7 +972,7 @@ function vHomeOffice(){
   const ex=expiries(),rq=requests(),bd=birthdays(TODAY.getMonth()+1),jg=jogenTargets();
   const todayV=S.visits.filter(v=>v.date===TODAY_ISO&&!v.other).length;
   const imp=myLine().filter(m=>isImp(m)&&daysTo(m.date)>=-7);
-  return /* 取り込みが古いという注意はホームに出さない（職員が迷うため・取り込み・設定の「カイポケから更新」に出す）2026/11/26 → 小さく1行だけ出す 2026/11/27 */ staleSmall()+lwInboxCard()+choreiCard()+contractCard()+renewCard()+leaveCard()+todoCard()+`<div class="stats">
+  return /* 取り込みが古いという注意はホームに出さない（職員が迷うため・取り込み・設定の「カイポケから更新」に出す）2026/11/26 → 小さく1行だけ出す 2026/11/27 */ staleSmall()+lwInboxCard()+choreiCard()+contractCard()+renewCard()+leaveCard()+todoCard()+myRequestedCard()+`<div class="stats">
   <div class="stat red" onclick="go('limit',{limitF:'ex'})">期限切れ<b>${ex.filter(e=>e.d<0&&e.d>=-365).length}</b><span class="note">介護認定・医療保険${ex.some(e=>e.d<-365)?`（ほかに要確認${ex.filter(e=>e.d<-365).length}件）`:''}</span></div>
   <div class="stat amber" onclick="go('limit',{limitF:'soon'})">${S.settings.alertDays}日以内に期限<b>${ex.filter(e=>e.d>=0).length}</b><span class="note">新しい証の撮影が必要</span></div>
   <div class="stat" onclick="go('req')">撮影依頼<b>${rq.length}</b><span class="note">訪問予定の職員へ</span></div>
