@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612071905">
+<meta name="build" content="202612092335">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -860,7 +860,27 @@ async function myTaskDel(id){if(!confirm('このやることを削除します�
 async function undoTask(id){try{await api('undoTask',{id});const t=S.tasks.find(x=>x.id===id);if(t&&t.done)delete t.done[ME.id];}catch(e){alert(e.message);}render();}
 // 対応不要（2026/11/24）：済にして、自分の記録に「対応不要」と残す
 async function taskNoNeed(id){const t=S.tasks.find(x=>x.id===id);if(!t)return;await doneTask(id);try{await sysDone('nr:'+id,'（対応不要）'+String(t.title).slice(0,40));}catch(e){}}
-async function doneTask(id){const t=S.tasks.find(x=>x.id===id);if(!t)return;try{await api('doneTask',{id});}catch(e){alert(e.message);render();return;}t.done=t.done||{};t.done[ME.id]=new Date().toISOString();render();}
+async function doneTask(id){const t=S.tasks.find(x=>x.id===id);if(!t)return;try{await api('doneTask',{id});}catch(e){alert(e.message);render();return;}t.done=t.done||{};t.done[ME.id]=new Date().toISOString();render();taskDoneNotify(t);}
+// やることに☑が付いたら、頼んだ人に知らせる（2026/12/09）。1人あては済んだとき、部署・全員あては全員済んだときだけ送る
+async function taskDoneNotify(t){try{
+  const req=S.staffList.find(s=>s.active&&s.name===t.by);if(!req||req.id===ME.id||isPseudoStaff(req.name))return;
+  const tg=taskTargets(t);const single=tg.length<=1;const left=tg.filter(x=>!(t.done||{})[x.id]);if(!single&&left.length)return;
+  const now=new Date();const hm=`${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const title=String(t.title||'').replace(/\s+/g,' ').slice(0,80);
+  const text=single?`【やること済み】${ME.name}さんが「${title}」を済ませました（${hm}）`:`【やること済み】頼んだ「${title}」を、${tg.length}人全員が済ませました（最後：${ME.name}さん ${hm}）`;
+  await api('lwSend',{to:[req.id],text,at:0,label:'やること済み'},true);
+}catch(e){}}
+// ホーム：自分が頼んだやること・伝言（済んだ・まだ）。頼んだ人だけに出す（2026/12/09）
+function myRequestedCard(){
+  const recent=t=>{const ds=Object.values(t.done||{});const tg=taskTargets(t);const all=tg.length&&tg.every(x=>(t.done||{})[x.id]);if(!all)return true;const last=ds.sort().slice(-1)[0]||'';return daysTo(last.slice(0,10))>=-7;};
+  const list=S.tasks.filter(t=>t.by===ME.name&&recent(t)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+  if(!list.length)return '';
+  const rows=list.map(t=>{const tg=taskTargets(t),dn=tg.filter(x=>(t.done||{})[x.id]),un=tg.filter(x=>!(t.done||{})[x.id]);
+    const st=!un.length?'<span class="tag green">済み</span>':t.due&&daysTo(t.due)<0?'<span class="tag red">締め切りすぎ</span>':'<span class="tag">まだ</span>';
+    const who=tg.length<=1?(dn.length?`${esc(dn[0].name)}さん ${md(String((t.done||{})[dn[0].id]).slice(0,10))} 済み`:`${esc((un[0]||{}).name||'')}さん まだ`):`済み ${dn.length}人／まだ ${un.length}人${un.length&&un.length<=5?`（まだ：${un.map(x=>esc(x.name)).join('、')}）`:''}`;
+    return `<div style="padding:6px 0;border-bottom:1px solid var(--line)">${st} ${esc(t.title)}${t.due?` <span class="note">${md(t.due)}まで</span>`:''}<div class="note" style="margin:2px 0 0 4px">${who}</div></div>`;}).join('');
+  return `<div class="card"><h2>自分が頼んだもの <span class="note">${list.filter(t=>taskTargets(t).some(x=>!(t.done||{})[x.id])).length}件まだ</span></h2><p class="note">頼んだやること・伝言の、済んだ人・まだの人です。全員済んだものは7日たつと消えます。</p>${rows}</div>`;
+}
 // ===== 文字の飾り（太字・下線・取り消し線・箇条書き）。ポータルでは飾って表示、LINE WORKSには太字を【】にして送る =====
 const fmtMarks=h=>String(h).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/__(.+?)__/g,'<u>$1</u>').replace(/~~(.+?)~~/g,'<s>$1</s>');
 // 電話番号に「📞 電話する」を付ける（やること・伝言・トーク 2026/11/27）
@@ -944,7 +964,7 @@ async function choreiDel(id){if(!confirm('この朝礼ノートを消します�
 function vHomeStaff(){
   const mine=S.visits.filter(v=>isMe(v.staff)&&!v.oncall&&(v.date===TODAY_ISO||daysTo(v.date)===1)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
   const imp=myLine().filter(m=>isImp(m)&&daysTo(m.date)>=-7);
-  return `${staleSmall()}${lwInboxCard()}${choreiCard()}${contractCard()}${renewCard()}${leaveCard()}${todoCard()}${hoHomeCard()}${noticeCard()}${deadlineCard()}
+  return `${staleSmall()}${lwInboxCard()}${choreiCard()}${contractCard()}${renewCard()}${leaveCard()}${todoCard()}${myRequestedCard()}${hoHomeCard()}${noticeCard()}${deadlineCard()}
   <div class="card"><h2>今日・明日の予定</h2>${mine.length?`<table><tr><th>日付</th><th>時間</th><th>利用者</th><th>内容</th></tr>${mine.map(v=>{const u=IDX.byName.get(normName(v.user));return `<tr><td>${md(v.date)}</td><td>${v.start}〜${v.end}</td><td>${v.other?'<span class="note">（利用者以外）</span>':u?`<a href="#" onclick="SEL='${esc(u.key)}';go('users');return false">${esc(v.user)} 様</a>`:esc(v.user)}</td><td class="note">${esc(v.service)}</td></tr>`;}).join('')}</table>`:'<p class="note">今日・明日の予定はありません。</p>'}</div>
   <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">業務連絡（重要・この1週間）</h2><button class="btn sub" onclick="go('line')">すべて見る</button></div><div style="margin-top:10px">${lineList(imp,8)}</div></div>`;
 }
