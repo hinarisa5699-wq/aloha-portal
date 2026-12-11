@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612100855">
+<meta name="build" content="202612112200">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -1878,6 +1878,8 @@ function talkPaint(){
   if(!ids.length){box.innerHTML=tabs+`<div style="max-width:320px">${newBox}</div><p class="note">${kind==='d'?'部署のトークです。':kind==='g'?'まだ利用者グループはありません。上で利用者を選んで「作る」を押すと、その利用者の担当職員のグループができます。':'まだありません。上で職員を選ぶと、トークを始められます。'}</p>`;nuRestore();return;}
   if(!TALK_SEL||!th[TALK_SEL])TALK_SEL=ids[0];
   TALK_CUR={th,ids};const qFocus=document.activeElement&&document.activeElement.id==='talkQ';
+  // 30秒ごとの自動読み込みで描き直すとき、読んでいる位置を保つ（スマホで長文を読んでいると急に飛ぶ 2026/12/11）
+  const omm=$('#talkMsgs');const keepPos=(omm&&window.__talkPainted===TALK_SEL)?{top:omm.scrollTop,bottom:omm.scrollHeight-omm.scrollTop-omm.clientHeight<40,wy:window.scrollY}:null;
   const keep=$('#talkIn')?$('#talkIn').value:'';const T=th[TALK_SEL];
   let memIds=T.to;if(T.grp){memIds=[]; // グループのメンバーは前に送った宛先ではなく、いまの所属・担当から出す 2026/11/30
 if(TALK_SEL.startsWith('g:m:'))memIds=talkPickedIds(TALK_SEL,T);else if(TALK_SEL.startsWith('g:u:'))memIds=lwUserStaffIds(TALK_SEL.slice(4)).concat(talkExtraOf(TALK_SEL,T));else if(TALK_SEL.startsWith('g:d:')){const ns=TALK_SEL.slice(4).split('・');memIds=S.staffList.filter(x=>x.active&&(ns.includes('全員')||ns.some(n=>(x.depts||[]).includes(n)||x.role===n))).map(x=>x.id);}}
@@ -1885,7 +1887,7 @@ if(TALK_SEL.startsWith('g:m:'))memIds=talkPickedIds(TALK_SEL,T);else if(TALK_SEL
   box.innerHTML=tabs+`<div class="talkwrap ${STATE.talkChat?'m-chat':'m-list'}"><div class="talkside">${newBox}<input id="talkQ" placeholder="🔍 ${kind==='g'?'利用者名・メンバー・言葉':kind==='d'?'部署名・メンバー・言葉':'名前・言葉'}で探す" value="${esc(STATE.talkQ||'')}" oninput="STATE.talkQ=this.value;talkFilter()" style="width:100%;margin-bottom:6px"><div class="talklist" id="talkList">${talkListHtml(th,ids)}</div></div>
   <div class="talkpane"><div class="talkhead"><button class="talkback" onclick="STATE.talkChat=false;talkPaint();window.scrollTo(0,0)">← 一覧に戻る</button><div>${T.grp?(TALK_SEL.startsWith('g:d:')?'🏢 ':'👥 '):''}${esc(T.name)}${T.grp?`<details class="note" style="font-weight:normal"><summary style="cursor:pointer">メンバー ${mem.length}人（押すと名前が出ます）</summary>${mem.map(esc).join('、')||'—'}</details>${TALK_SEL.startsWith('g:u:')?talkExtraHtml(TALK_SEL,T):''}`:' さん'}</div></div><div class="talkmsgs" id="talkMsgs">${T.msgs.length?'':`<p class="note" style="padding:10px">まだ送っていません。下の欄から送ると、${T.grp?'メンバー全員':esc(T.name)+'さん'}のLINE WORKSに届きます。</p>`}${T.msgs.map(m=>`<div class="bub ${m.mine?'out':'in'}">${!m.mine?`<div class="bm" style="margin:0 0 2px 4px">${esc(m.who||'')}</div>`:''}${talkBody(m)}<div class="bm">${m.mine&&!T.grp&&m.n>1?`${m.n}人に送信${m.label?'（'+esc(m.label)+'）':''}　`:''}${m.mine&&m.who&&m.who!==ME.name?esc(m.who)+'　':''}${m.wait?(m.x&&m.x.soon?`<span class="tag amber" data-soon="${m.x.at}">送信待ち</span>`:'<span class="tag amber">予約 '+lwTime(m.at)+'</span>'):lwTime(m.at)}${talkReadMark(m,T)}${m.ng?' <span style="color:var(--red)">届いていません</span>':''}${talkOps(m)}</div>${talkMarkHtml(m)}${talkReact(m)}</div>`).join('')}</div>
   <div id="talkImgBox">${talkImgChip()}</div>${fmtBar('talkIn')}<div class="talkin"><label class="btn sub" title="写真・スクショ・動画を送る" style="padding:6px 12px;cursor:pointer;display:flex;align-items:center;font-size:20px">📷<input type="file" accept="image/*,application/pdf,.pdf,video/*" style="display:none" onchange="talkPickImg(this)"></label><textarea id="talkIn" rows="2" placeholder="${T.grp?'このグループのメンバー全員':esc(T.name)+'さん'}に送る（LINE WORKSに届きます）"></textarea><div style="display:grid;gap:4px"><button class="btn" id="talkBtn" onclick="talkSend()">送る</button><button class="btn sub" id="talkNowBtn" onclick="talkSend(true)" style="padding:4px 8px;font-size:12px">すぐ送信</button></div></div><div class="row" style="margin-top:4px;gap:6px"><label class="note"><input type="checkbox" id="talkRes" onchange="$('#talkAt').disabled=!this.checked"> 予約して送る</label><input type="datetime-local" id="talkAt" disabled></div></div></div>`;
-  const ti=$('#talkIn');if(ti)ti.value=keep;const mm=$('#talkMsgs');if(mm)mm.scrollTop=mm.scrollHeight;
+  const ti=$('#talkIn');if(ti)ti.value=keep;const mm=$('#talkMsgs');if(mm)mm.scrollTop=(keepPos&&!keepPos.bottom)?keepPos.top:mm.scrollHeight;if(keepPos)window.scrollTo(0,keepPos.wy);window.__talkPainted=TALK_SEL;
   if(qFocus){const q=$('#talkQ');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length);}}
   nuRestore();
   // スマホで一覧を表示しているときは、開いていないトークを既読にしない
@@ -1940,7 +1942,7 @@ function talkNightCheck(){const d=new Date(),h=d.getHours();if(h>=7&&h<21)return
   return new Promise(res=>{const bg=document.createElement('div');bg.className='modalbg';
   bg.innerHTML=`<div class="modalbox" style="max-width:520px;padding:20px"><h2 style="margin:0 0 8px;font-size:20px">🌙 夜の時間です</h2><p style="margin:0 0 6px;font-size:16px;line-height:1.6">いま送ると、相手のLINE WORKSにすぐ届きます。<b>LINE WORKSに届いたメッセージは、あとから消せません。</b></p><p style="margin:0 0 14px;font-size:16px">朝まで待って送りますか？</p><div style="display:flex;flex-direction:column;gap:10px"><button class="btn" data-a="r" style="font-size:17px;padding:12px">${lbl} に送る予約にする</button><button class="btn sub" data-a="n" style="font-size:15px">いますぐ送る</button><button class="btn sub" data-a="c" style="font-size:15px">やめる（送らない）</button></div></div>`;
   bg.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;bg.remove();res(a==='r'?t.getTime():a==='n'?0:null);};document.body.appendChild(bg);});}
-async function talkSend(now){const t=$('#talkIn').value.trim();if(!t&&!TALK_IMG){$('#talkIn').focus();return;}if(now&&$('#talkRes')&&$('#talkRes').checked){alert('「すぐ送信」は予約と一緒に使えません。予約のチェックを外してください');return;}
+async function talkSend(now){window.__talkPainted=null;/* 送ったあとは一番下を出す */const t=$('#talkIn').value.trim();if(!t&&!TALK_IMG){$('#talkIn').focus();return;}if(now&&$('#talkRes')&&$('#talkRes').checked){alert('「すぐ送信」は予約と一緒に使えません。予約のチェックを外してください');return;}
   let at=0;if($('#talkRes')&&$('#talkRes').checked){const v=$('#talkAt').value;if(!v){alert('予約する日時を入れてください');return;}at=new Date(v).getTime();if(at<=Date.now()){alert('予約は今より後の日時にしてください');return;}}// 夜（21時〜朝7時）に送ろうとしたら、すぐには送らず朝8:00の予約にするか聞く（2026/12/04 LINE WORKSに届いたものは消せないため）
   if(!at){const nt=await talkNightCheck();if(nt===null)return;if(nt){at=nt;now=false;}}
   const th=talkThreads(),T=th[TALK_SEL];if(!T)return;
