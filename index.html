@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612141255">
+<meta name="build" content="202612150730">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -913,7 +913,9 @@ function reactHtml(react,onclickFn,id,types,noBtns){
   return `<div style="margin-top:3px;text-align:left">${shown}<div>${btns}</div></div>`;
 }
 // 自分が送ったメッセージにはボタンを出さず、相手が押したリアクションだけ表示する
-function talkReact(m){if(!m.iid||m.wait)return '';return reactHtml(m.x&&m.x.react,'talkReactSet',m.iid,REACTS,!!m.mine);}
+// トークは「確認しました」も押せる（2026/12/15）。朝礼ノート・引き継ぎと同じ👍
+const TALK_REACTS=[['確認しました','👍'],...REACTS];
+function talkReact(m){if(!m.iid||m.wait)return '';return reactHtml(m.x&&m.x.react,'talkReactSet',m.iid,TALK_REACTS,!!m.mine);}
 async function talkReactSet(id,t){const x=((LWQ&&LWQ.list)||[]).find(v=>String(v.id)===String(id));if(!x)return;const cur=x.react&&x.react[ME.id]&&x.react[ME.id].r;
   try{const r=await api('lwReact',{id,r:cur===t?'':t},true);x.react=r.react;talkPaint();}catch(e){alert(e.message);}}
 // ===== トークのマーク（👍😄😢😬😣🙇）。届いたメッセージに1人1つ付けられる。もう一度押すと外す =====
