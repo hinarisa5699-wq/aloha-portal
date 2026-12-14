@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612112210">
+<meta name="build" content="202612141255">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -1780,7 +1780,12 @@ async function talkPlayVid(id){const box=document.querySelector(`[data-tv="${id}
   try{if(!TALK_VID[id]){const d=(await api('talkFile',{id})).data;const b=await (await fetch(d)).blob();TALK_VID[id]=URL.createObjectURL(b);}
     box.innerHTML=`<video src="${TALK_VID[id]}" controls playsinline style="max-width:260px;max-height:420px;border-radius:10px;display:block"></video>`;const v=box.querySelector('video');if(v)v.play().catch(()=>{});}
   catch(e){box.innerHTML=`<a href="#" class="btn sub" onclick="talkPlayVid('${id}');return false">🎥 もう一度読み込む</a>`;alert(e.message);}}
-async function talkOpenFile(id){try{const d=TALK_FILES[id]||(await api('talkFile',{id})).data;const r=(LWQ.list||[]).find(y=>y.id===id)||{};const a=document.createElement('a');a.href=d;a.download=(r.file&&r.file.name)||'写真.jpg';a.target='_blank';document.body.appendChild(a);a.click();a.remove();}catch(e){alert(e.message);}}
+async function talkOpenFile(id){try{const d=TALK_FILES[id]||(await api('talkFile',{id})).data;const r=(LWQ.list||[]).find(y=>y.id===id)||{};const nm=(r.file&&r.file.name)||'';
+  /* 写真を押すと真っ暗になる（iPhoneは data: のURLを新しいタブで開けない）→ 写真は画面の上に大きく出す・PDFは書類と同じ画面で開く（2026/12/14） */
+  if(/^data:image\//.test(d)){imgOverlay(d);return;}
+  if(/^data:application\/pdf/.test(d)){await pdfView(b64u8(d.split(',')[1]),nm.replace(/\.pdf$/i,'')||'添付');return;}
+  const m=/^data:([^;,]+)[^,]*,(.*)$/.exec(d);const u=m?URL.createObjectURL(new Blob([b64u8(m[2])],{type:m[1]})):d;
+  const a=document.createElement('a');a.href=u;a.download=nm||'添付';a.target='_blank';document.body.appendChild(a);a.click();a.remove();}catch(e){alert(e.message);}}
 function talkOps(m){const x=m.x||{};if(!x.id||x.status==='del')return '';
   const own=x.dir==='in'?String(x.from)===String(ME.id):x.by===ME.name;if(!own)return '';
   let h=x.edited?' <span class="note">（訂正済み）</span>':'';
