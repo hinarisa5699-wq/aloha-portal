@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612151955">
+<meta name="build" content="202612161150">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -2333,7 +2333,8 @@ function videoFormHtml(){
 const LM_LABEL='ランチミーティング感想';
 const lmMeets=()=>Object.entries((S.settings&&S.settings.lunchMeets)||{}).map(([date,m])=>Object.assign({date},m)).sort((a,b)=>b.date.localeCompare(a.date));
 const lmTitle=m=>`${+m.date.slice(5,7)}月のランチミーティング（${md(m.date)}）`;
-function lmRequired(m){const at=new Set((m.attend||[]).map(String));return S.staffList.filter(s=>s.active&&s.status!=='退職'&&!at.has(String(s.id))&&(!s.hireDate||s.hireDate<=m.date));}
+// 説明用の「アロハ 花子」は感想を出す人に入れない（2026/12/16）
+function lmRequired(m){const at=new Set((m.attend||[]).map(String));return S.staffList.filter(s=>s.active&&s.status!=='退職'&&normName(s.name)!==normName('アロハ 花子')&&!at.has(String(s.id))&&(!s.hireDate||s.hireDate<=m.date));}
 const lmNeedMe=m=>!!ME&&((ME.demo&&!ME.real)||lmRequired(m).some(s=>String(s.id)===String(ME.id)));
 function lmSubs(date){const out={};for(const x of (LWQ&&LWQ.list)||[]){if(x.label!==LM_LABEL||x.status==='del')continue;const t=x.text||'';if(!t.startsWith(`【ランチミーティング感想】${date}`))continue;out[x.by]=x;}return out;}
 const lmDoneMe=m=>sysDoneHas('lm:'+m.date)||!!lmSubs(m.date)[ME.name];
