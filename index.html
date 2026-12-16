@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612161150">
+<meta name="build" content="202612161325">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -2337,7 +2337,9 @@ const lmTitle=m=>`${+m.date.slice(5,7)}月のランチミーティング（${md(
 function lmRequired(m){const at=new Set((m.attend||[]).map(String));return S.staffList.filter(s=>s.active&&s.status!=='退職'&&normName(s.name)!==normName('アロハ 花子')&&!at.has(String(s.id))&&(!s.hireDate||s.hireDate<=m.date));}
 const lmNeedMe=m=>!!ME&&((ME.demo&&!ME.real)||lmRequired(m).some(s=>String(s.id)===String(ME.id)));
 function lmSubs(date){const out={};for(const x of (LWQ&&LWQ.list)||[]){if(x.label!==LM_LABEL||x.status==='del')continue;const t=x.text||'';if(!t.startsWith(`【ランチミーティング感想】${date}`))continue;out[x.by]=x;}return out;}
-const lmDoneMe=m=>sysDoneHas('lm:'+m.date)||!!lmSubs(m.date)[ME.name];
+// トーク履歴は新しい1000件しか読めず、古い提出が見えなくなるため、提出済みはミーティングの設定（done）にも残す（2026/12/16）
+const lmDoneIds=m=>new Set(((m&&m.done)||[]).map(String));
+const lmDoneMe=m=>sysDoneHas('lm:'+m.date)||!!lmSubs(m.date)[ME.name]||lmDoneIds(m).has(String(ME.id));
 const lmPendingMe=()=>lmMeets().filter(m=>lmNeedMe(m)&&!lmDoneMe(m));
 const lmVideos=date=>((Array.isArray(SHARE)?SHARE:[])).filter(d=>isVideo(d)&&d.date===date).sort((a,b)=>a.title.localeCompare(b.title,'ja'));
 const lmWatchKey=id=>`vw_${ME&&ME.id}_${id}`;
@@ -2378,9 +2380,9 @@ async function lmSubmit(date){const m=lmMeets().find(x=>x.date===date);
 // 幹部・管理者：出席者の設定と提出状況
 function lmAdminHtml(){
   const ms=lmMeets();const sel=STATE.lmEdit||'';
-  const st=ms.map(m=>{const req=lmRequired(m);const subs=lmSubs(m.date);const n=req.filter(s=>subs[s.name]).length;
+  const st=ms.map(m=>{const req=lmRequired(m);const subs=lmSubs(m.date);const dn=lmDoneIds(m);const n=req.filter(s=>subs[s.name]||dn.has(String(s.id))).length;
     return `<details style="margin-top:6px"><summary><b>${esc(lmTitle(m))}</b>　欠席 ${req.length}人／提出 ${n}人${m.due?`　<span class="note">期限 ${md(m.due)}</span>`:''}</summary>
-    <table style="margin-top:6px"><tr><th>職員</th><th>感想</th></tr>${req.map(s=>{const x=subs[s.name];return `<tr><td style="white-space:nowrap">${esc(s.name)}</td><td>${x?`<span class="tag blue">提出 ${lwTime(x.at)}</span><div style="white-space:pre-wrap;font-size:13px;margin-top:3px">${esc((x.text||'').split('\n').slice(4).join('\n').trim())}</div>`:'<span class="tag red">まだ</span>'}</td></tr>`;}).join('')||'<tr><td colspan="2" class="note">欠席者はいません</td></tr>'}</table>
+    <table style="margin-top:6px"><tr><th>職員</th><th>感想</th></tr>${req.map(s=>{const x=subs[s.name];return `<tr><td style="white-space:nowrap">${esc(s.name)}</td><td>${x?`<span class="tag blue">提出 ${lwTime(x.at)}</span><div style="white-space:pre-wrap;font-size:13px;margin-top:3px">${esc((x.text||'').split('\n').slice(4).join('\n').trim())}</div>`:dn.has(String(s.id))?`<span class="tag blue">提出済み</span> <a href="#" class="note" onclick="lmMarkDone('${m.date}','${s.id}',false);return false">取り消す</a>`:`<span class="tag red">まだ</span> <button class="btn sub" style="padding:2px 8px;font-size:12px" onclick="lmMarkDone('${m.date}','${s.id}',true)">提出済みにする</button>`}</td></tr>`;}).join('')||'<tr><td colspan="2" class="note">欠席者はいません</td></tr>'}</table>
     <button class="btn sub" style="margin-top:6px" onclick="STATE.lmEdit='${m.date}';lmPaint()">出席者を直す</button></details>`;}).join('');
   const cur=(S.settings.lunchMeets||{})[sel]||null;const at=new Set(((cur&&cur.attend)||[]).map(String));
   const ed=STATE.lmEdit!=null&&STATE.lmEdit!==undefined&&STATE.lmEdit!==''||STATE.lmNew?`<div style="border:1px dashed var(--line);border-radius:10px;padding:10px;margin-top:8px">
@@ -2391,8 +2393,10 @@ function lmAdminHtml(){
   return `<details style="margin-top:10px" ${STATE.lmEdit||STATE.lmNew?'open':''}><summary><b>欠席者の動画視聴・感想の状況（幹部・管理者）</b></summary>${st||'<p class="note">まだ設定がありません。</p>'}
     ${ed||`<button class="btn sub" style="margin-top:8px" onclick="STATE.lmNew=1;STATE.lmEdit='';lmPaint()">ミーティングを追加（出席者を設定）</button>`}<p class="note">動画は「動画を登録する」で、日付を開催日にして登録すると、その回の動画として出ます。</p></details>`;
 }
+// 提出済みにする／取り消す（幹部・管理者）。紙で出した人や、トーク履歴から消えた古い提出に使う
+async function lmMarkDone(date,id,on){const L=Object.assign({},S.settings.lunchMeets||{});const m=Object.assign({},L[date]||{});const d=new Set((m.done||[]).map(String));on?d.add(String(id)):d.delete(String(id));m.done=[...d];L[date]=m;S.settings.lunchMeets=L;try{await save('settings');}catch(e){return;}lmPaint();}
 async function lmSave(){const d=$('#lmD').value;if(!d){alert('開催日を入れてください');return;}const due=$('#lmDue').value;const attend=[...document.querySelectorAll('.lmA:checked')].map(x=>x.value);
-  const L=Object.assign({},S.settings.lunchMeets||{});if(STATE.lmEdit&&STATE.lmEdit!==d)delete L[STATE.lmEdit];L[d]={attend,due,at:new Date().toISOString(),by:ME.name};S.settings.lunchMeets=L;
+  const L=Object.assign({},S.settings.lunchMeets||{});const prevDone=((L[STATE.lmEdit||d]||L[d]||{}).done)||[];if(STATE.lmEdit&&STATE.lmEdit!==d)delete L[STATE.lmEdit];L[d]={attend,due,done:prevDone,at:new Date().toISOString(),by:ME.name};S.settings.lunchMeets=L;
   try{await save('settings');}catch(e){return;}STATE.lmEdit='';STATE.lmNew=0;lmPaint();}
 async function lmDelMeet(d){if(!confirm('このミーティングを外しますか？（欠席者のやることからも消えます）'))return;const L=Object.assign({},S.settings.lunchMeets||{});delete L[d];S.settings.lunchMeets=L;try{await save('settings');}catch(e){return;}STATE.lmEdit='';lmPaint();}
 async function shareDel(id){if(!confirm('この資料を削除しますか？（ドライブのゴミ箱に移ります）'))return;try{await api('shareDelete',{id});}catch(e){alert(e.message);return;}await docsLoad();}
