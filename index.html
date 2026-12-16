@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612161325">
+<meta name="build" content="202612161330">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -2365,7 +2365,11 @@ function lmCardHtml(){
   if(mg) h+=lmAdminHtml();
   return h;
 }
-function lmPaint(){const b=$('#lmBox');if(b)b.innerHTML=lmCardHtml();if(STATE.lmOpen){const t=$('#lm_'+STATE.lmOpen);if(t){t.scrollIntoView({block:'start'});STATE.lmOpen='';}}}
+// 幹部・管理者が開いたとき、トーク履歴に見えている提出を会議の設定（done）にも写しておく（古くなって見えなくなっても提出済みのまま）
+let LM_SYNCING=false;async function lmSyncDone(){if(LM_SYNCING||!isMgr()||DEMO||!LWQ||LWQ.err)return;const L=Object.assign({},S.settings.lunchMeets||{});let ch=false;
+  for(const m of lmMeets()){const subs=lmSubs(m.date);const d=lmDoneIds(m);for(const s of lmRequired(m))if(subs[s.name]&&!d.has(String(s.id))){d.add(String(s.id));ch=true;}if(ch)L[m.date]=Object.assign({},L[m.date],{done:[...d]});}
+  if(!ch)return;LM_SYNCING=true;S.settings.lunchMeets=L;try{await save('settings');}catch(e){}LM_SYNCING=false;}
+function lmPaint(){setTimeout(()=>lmSyncDone().catch(()=>{}),0);const b=$('#lmBox');if(b)b.innerHTML=lmCardHtml();if(STATE.lmOpen){const t=$('#lm_'+STATE.lmOpen);if(t){t.scrollIntoView({block:'start'});STATE.lmOpen='';}}}
 const LM_CHOICES=['わかりやすかった','おもしろかった','ためになった','時間が長かった','もっと聞きたかった','わかりにくかった'];
 async function lmSubmit(date){const m=lmMeets().find(x=>x.date===date);
   const ch=[...document.querySelectorAll('.lmC_'+date+':checked')].map(x=>x.value);const etc=(($('#lmT_'+date)||{}).value||'').trim();
