@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="202612161330">
+<meta name="build" content="202612180840">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>アロハ業務ポータル</title>
@@ -2108,6 +2108,8 @@ function docGuess(fname){
   const type=/労働条件/.test(fname)?'労働条件通知書':/採用/.test(fname)?'採用通知書':/契約/.test(fname)?'雇用契約書':/給与明細|給料明細/.test(fname)?'給与明細':/まとめ払い|年間給与予定|実績と予想/.test(fname)?'給与の実績と予想':/ご質問への回答/.test(fname)?'出勤簿・給与のお知らせ':/出勤簿/.test(fname)?'出勤簿':/達成率/.test(fname)?'達成率シート':/賞与/.test(fname)?'賞与明細':/源泉/.test(fname)?'源泉徴収票':'その他';
   const pm=fname.normalize('NFKC').match(/(20\d\d)年(\d{1,2})月分/);
   const dm=pm?null:fname.match(/(20\d\d)[-_.年]?(\d{1,2})[-_.月]?(\d{1,2})/);const date=dm?`${dm[1]}-${dm[2].padStart(2,'0')}-${dm[3].padStart(2,'0')}`:TODAY_ISO;
+  // 源泉徴収票は「源泉徴収票 令和8年分」のように年分を件名に入れる（ファイル名の令和○年分・20○○年分、なければ今年）2026/12/18
+  if(type==='源泉徴収票'){const f=fname.normalize('NFKC');const rm=f.match(/令和\s*(\d{1,2})\s*年/),ym=f.match(/(20\d\d)\s*年/);const r=rm?Number(rm[1]):ym?Number(ym[1])-2018:Number(TODAY_ISO.slice(0,4))-2018;return {staffId:st?st.id:'',type,date:TODAY_ISO,title:`源泉徴収票 令和${r}年分`};}
   return {staffId:st?st.id:'',type,date,title:pm&&PAY_TYPES.includes(type)?`${type} ${pm[1]}年${pm[2]}月分`:type};
 }
 function docPendHtml(){
