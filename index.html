@@ -2822,11 +2822,11 @@ function hkTitle(p){return hkKind()==='d'?'通所介護サービス実施状況�
 function hkTeikyo(p){if(hkKind()!=='d')return '';const c={};(p.records||[]).forEach(r=>{if(r.start&&r.end){const t=r.start.replace(/^0/,'')+'〜'+r.end.replace(/^0/,'');c[t]=(c[t]||0)+1;}});const ks=Object.keys(c).sort((a,b)=>c[b]-c[a]);return !ks.length?'':ks.length===1?ks[0]:ks.map(t=>t+' '+c[t]+'回').join('、');}
 async function hkLoad(force){
   if(HK.list&&!force){hkPaint();return;}
-  HK.err='';
+  HK.err='';const k0=hkKind(),y0=hkYm(); // 読み込み中に切りかえたら、古い答えは使わない
   try{
-    if(isOffice()&&!HK.months){try{HK.months=await hkApi('hkMonths',{},true);}catch(e){HK.months=[];}}
-    const r=await hkApi('hkList',{ym:hkYm()},true);HK.list=r.people||[];HK.canAll=!!r.canAll;
-  }catch(e){HK.list=[];HK.err=e.message;}
+    if(isOffice()&&!HK.months){let ms=[];try{ms=await hkApi('hkMonths',{},true);}catch(e){}if(hkKind()!==k0)return;HK.months=ms;}
+    const r=await hkApi('hkList',{ym:y0},true);if(hkKind()!==k0||hkYm()!==y0)return;HK.list=r.people||[];HK.canAll=!!r.canAll;
+  }catch(e){if(hkKind()!==k0||hkYm()!==y0)return;HK.list=[];HK.err=e.message;}
   hkPaint();
 }
 function hkRows(){
