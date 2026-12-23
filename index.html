@@ -2841,7 +2841,8 @@ function vHk(){
    <label>対象月 <select onchange="HK.ym=this.value;HK.list=null;HK.open='';hkLoad()">${months.map(v=>`<option value="${v}"${v===hkYm()?' selected':''}>${v.slice(0,4)}年${+v.slice(5)}月</option>`).join('')}</select></label>
    ${isOffice()?`<select id="hkStaff" onchange="HK.staff=this.value;hkPaint()"></select>
    <button class="btn" onclick="hkImport()">拡張機能から取り込む</button>
-   <button class="btn" onclick="hkPdfPanel()">ケアマネ別PDF</button>`:''}
+   <button class="btn" onclick="hkPdfPanel()">ケアマネ別PDF</button>
+   <button class="btn" style="color:#b00020" onclick="hkDeleteMonth()">この月を消す</button>`:''}
   </div><div id="hkMsg" class="note" style="margin-top:6px;white-space:pre-wrap">${esc(HK.msg)}</div></div>
   <div id="hkPdf"></div>
   <div id="hkList"><p class="note">読み込み中…</p></div>`;
@@ -2903,6 +2904,14 @@ function hkFromExt(ym){return new Promise((resolve,reject)=>{
   const id='hk'+Date.now();const t=setTimeout(()=>{window.removeEventListener('message',h);reject(new Error('拡張機能から返事がありません。このパソコンのChromeに「アロハ ヘルパー実施状況報告書」（1.3.0以降）が入っているか確かめてください。'));},8000);
   function h(ev){const d=ev.data;if(ev.source!==window||!d||d.hkRes!==id)return;clearTimeout(t);window.removeEventListener('message',h);d.error?reject(new Error(d.error)):resolve(d.data);}
   window.addEventListener('message',h);window.postMessage({hkReq:'export',id,ym},'*');});}
+async function hkDeleteMonth(){
+  const ym=hkYm(),rows=HK.list||[];
+  if(!rows.length){alert(ym+' はポータルに入っていません。');return;}
+  const done=rows.filter(p=>p.confirmed).length;
+  if(!confirm(`${ym.slice(0,4)}年${+ym.slice(5)}月の報告書 ${rows.length}人分を、ポータルから消します。`+(done?`\n確定済みの ${done}人分も消えます。`:'')+'\n元にはもどせません。拡張機能の中のデータは消えません。よろしいですか？'))return;
+  try{await api('hkDelete',{ym});HK.msg=`${ym.slice(0,4)}年${+ym.slice(5)}月の報告書をポータルから消しました。`;HK.months=null;await hkLoad(true);hkPaintAll();}
+  catch(e){alert('消せませんでした：'+e.message);}
+}
 async function hkImport(){
   const ym=hkYm();
   try{
