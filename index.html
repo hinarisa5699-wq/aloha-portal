@@ -2833,6 +2833,8 @@ function hkRows(){
   return (HK.list||[]).filter(p=>!HK.staff||normName(p.tanto||'（担当なし）')===normName(HK.staff))
     .sort((a,b)=>hkKana(a).localeCompare(hkKana(b),'ja'));
 }
+// 宛先（事業所・ケアマネ）が入っていないと、ケアマネさんあての報告書が作れない
+function hkNoDest(p){if(p.exclude)return '';if(!String(p.cmOffice||'').trim()&&!String(p.cmName||'').trim())return hkShougai(p)?'相談支援事業所・相談員が入っていません':'ケアマネ・事業所が入っていません';if(!String(p.cmOffice||'').trim())return '事業所が入っていません';if(!String(p.cmName||'').trim())return hkShougai(p)?'相談員が入っていません':'ケアマネが入っていません';return '';}
 function hkBadge(p){
   if(p.exclude)return '<span class="tag">作らない</span>';
   if(p.confirmed)return `<span class="tag green">確定 ${esc(p.confirmedBy||'')} ${esc(String(p.confirmedAt||'').slice(5,10).replace('-','/'))}</span>`;
@@ -2865,18 +2867,19 @@ function hkPaint(){
   const rows=hkRows();
   if(!rows.length){el.innerHTML=`<div class="card"><p class="note">${(HK.list||[]).length?'この担当者の利用者はいません。':(HK.canAll?'この月はまだ取り込まれていません。事務のパソコンの拡張機能で読み込んでから「拡張機能から取り込む」を押してください。':'この月にあなたが担当の利用者はいません。')}</p></div>`;return;}
   const nDone=rows.filter(p=>p.confirmed&&!p.exclude).length,nAll=rows.filter(p=>!p.exclude).length;
-  el.innerHTML=`<p class="note" style="margin:4px 2px">確定 ${nDone} / ${nAll}人</p>`+rows.map(p=>hkCard(p)).join('');
+  const nNo=rows.filter(p=>hkNoDest(p)).length;
+  el.innerHTML=`<p class="note" style="margin:4px 2px">確定 ${nDone} / ${nAll}人</p>`+(nNo?`<p class="note" style="margin:4px 2px;color:var(--red);font-weight:700">⚠ ケアマネ・事業所が入っていない人が ${nNo}人います。開いて「宛先」に入れてください。入っていないと、ケアマネさんあての報告書に宛先が出ません。</p>`:'')+rows.map(p=>hkCard(p)).join('');
 }
 function hkCard(p){
   const open=HK.open===p.uid;const {y,m}=hkParts();const lock=!!p.confirmed;
   const head=`<div class="row" style="justify-content:space-between;align-items:center;gap:6px;cursor:pointer" onclick="HK.open=HK.open==='${esc(p.uid)}'?'':'${esc(p.uid)}';hkPaint()">
-    <div><b>${esc(p.name)} 様</b> ${p.kind&&p.kind!=='介護'?`<span class="tag blue">${esc(p.kind)}</span>`:''} <span class="note">${hkVisits(p)}回・担当 ${esc(p.tanto||'なし')}</span></div><div>${hkBadge(p)}${p.recordsChanged?' <span class="tag red">確定後に記録が変わりました</span>':''}</div></div>`;
+    <div><b>${esc(p.name)} 様</b> ${p.kind&&p.kind!=='介護'?`<span class="tag blue">${esc(p.kind)}</span>`:''} <span class="note">${hkVisits(p)}回・担当 ${esc(p.tanto||'なし')}</span></div><div>${hkNoDest(p)?`<span class="tag red">⚠ ${hkNoDest(p)}</span> `:''}${hkBadge(p)}${p.recordsChanged?' <span class="tag red">確定後に記録が変わりました</span>':''}</div></div>`;
   if(!open)return `<div class="card" style="padding:10px 12px">${head}</div>`;
   const sg=hkShougai(p);const ro=lock?' readonly':'';const n=String(p.narrative||'').replace(/\s/g,'').length;
   return `<div class="card" style="padding:10px 12px">${head}
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:10px">
-    <label class="note">${sg?'宛先 相談支援事業所':'宛先 居宅介護支援事業所'}<input id="hkO" value="${esc(p.cmOffice||'')}"${ro} style="width:100%"></label>
-    <label class="note">${sg?'宛先 相談支援専門員':'宛先 ケアマネ'}<input id="hkC" value="${esc(p.cmName||'')}"${ro} style="width:100%"></label>
+    <label class="note">${sg?'宛先 相談支援事業所':'宛先 居宅介護支援事業所'}<input id="hkO" value="${esc(p.cmOffice||'')}"${ro} style="width:100%${!p.exclude&&!String(p.cmOffice||'').trim()?';border:2px solid var(--red);background:#fff5f5':''}"${!p.exclude&&!String(p.cmOffice||'').trim()?' placeholder="⚠ 入っていません"':''}></label>
+    <label class="note">${sg?'宛先 相談支援専門員':'宛先 ケアマネ'}<input id="hkC" value="${esc(p.cmName||'')}"${ro} style="width:100%${!p.exclude&&!String(p.cmName||'').trim()?';border:2px solid var(--red);background:#fff5f5':''}"${!p.exclude&&!String(p.cmName||'').trim()?' placeholder="⚠ 入っていません"':''}></label>
     <label class="note">${sg?'障害支援区分':'要介護度'}<input id="hkK" value="${esc(p.care||'')}"${ro} style="width:100%"></label>
     <label class="note">記入者<input id="hkW" value="${esc(p.kinyu||'')}" placeholder="${esc(p.tanto||'')}"${ro} style="width:100%"></label>
     ${HK.canAll?`<label class="note">担当（変えると、その人の画面に出ます）<input id="hkT" value="${esc(p.tanto||'')}"${ro} style="width:100%"></label>`:''}
