@@ -1962,7 +1962,7 @@ function talkUnreplied(){if(!ME||!LWQ||LWQ.err)return[];const all=talkThreads();
   const nm=normName(ME.name);const given=String(ME.name||'').split(/[\s　]+/)[1]||'';const mention=t=>{const x=normName(t||'');return x.includes(nm)||(given.length>=1&&x.includes(given+'さん'));};
   const lim=Date.now()-30*864e5;const out=[];
   for(const k in all){const t=all[k];const kd=kindOf(k);let lastMine=-1;t.msgs.forEach((m,i)=>{if(m.mine)lastMine=i;});
-    const pend=[];t.msgs.forEach((m,i)=>{if(i<=lastMine||m.mine||!m.iid||(m.x&&m.x.status==='del')||(m.at||0)<lim)return;if(kd!=='p'&&!(m.toMe&&mention(m.text)))return;pend.push({m,i});});
+    const pend=[];t.msgs.forEach((m,i)=>{if(i<=lastMine||m.mine||!m.iid||(m.x&&m.x.status==='del')||(m.at||0)<lim)return;if(k.startsWith('g:')&&!(m.toMe&&mention(m.text)))return;/* グループ（何人か選んだものも）は自分の名前が書かれたものだけ */pend.push({m,i});});
     if(!pend.length)continue;const last=pend[pend.length-1];const key='rp:'+k+'|'+last.m.iid;if(sysDoneHas(key))continue;
     out.push({k,t,kd,m:last.m,mi:last.i,n:pend.length,key});}
   return out.sort((a,b)=>(b.m.at||0)-(a.m.at||0));}
