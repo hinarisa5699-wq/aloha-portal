@@ -2800,8 +2800,14 @@ function vTeikyo(){if(!TK.ym)TK.ym=tkYmDefault();return `<div id="tvBox">${tvCar
 // ===== ヘルパー実施状況報告書（報告書タブ）2026/12/22 =====
 // 職員：自分が担当の利用者だけ出る。文章を直して「保存」→「確定」。
 // 事務・管理者・幹部：全員分。拡張機能（事務のパソコン）から取り込み、ケアマネ別にPDFを作る。
-const HK={ym:'',months:null,list:null,err:'',open:'',staff:'',canAll:false,msg:''};
-const HK_OFFICE='アロハヘルパーステーション事業所',HK_KANRI='池田　友子';
+const HK={ym:'',months:null,list:null,err:'',open:'',staff:'',canAll:false,msg:'',kind:''};
+// 種類：h＝ヘルパー（訪問介護）、d＝デイサービス（通所介護）2026/12/23 デイを追加
+const HK_CFG={h:{label:'ヘルパー',office:'アロハヘルパーステーション事業所',kanri:'前垣　祐輔',count:'訪問回数',file:'訪問報告_',req:'export',ext:'アロハ ヘルパー実施状況報告書（1.3.0以降）',recs:'この月のサービスご提供実績'},
+  d:{label:'デイサービス',office:'アロハデイサービス',kanri:'池田　友子',count:'通所回数',file:'通所報告_',req:'exportDay',ext:'アロハ デイサービス実施状況報告書',recs:'この月に通所した日'}};
+function hkKind(){if(!HK.kind){const ds=(ME&&ME.depts)||[];HK.kind=(!isOffice()&&!isExec()&&!ds.includes('ヘルパー')&&(ds.includes('デイ')||ds.includes('アロハハウス')))?'d':'h';}return HK.kind;}
+function hkC(){return HK_CFG[hkKind()];}
+function hkApi(action,params,quiet){return api(action,Object.assign({kind:hkKind()},params||{}),quiet);}
+function hkSetKind(k){if(k===hkKind())return;HK.kind=k;HK.list=null;HK.months=null;HK.open='';HK.staff='';HK.msg='';render();}
 const HK_WD=['月','火','水','木','金','土','日'];
 function canHk(){return !!ME&&(isOffice()||isExec()||['ヘルパー','デイ','アロハハウス'].some(d=>(ME.depts||[]).includes(d)));}
 function hkDefaultYm(){const d=new Date(TODAY);d.setDate(1);d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
@@ -2812,13 +2818,14 @@ const hkLast=(y,m)=>new Date(y,m,0).getDate();
 function hkKana(p){return String(p.kana||p.name||'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[\s　]/g,'');}
 function hkVisits(p){const r=p.records||[];return r.filter(x=>x.start).length||r.length;}
 function hkShougai(p){return p.kind==='障害';}
-function hkTitle(p){return hkShougai(p)?'居宅介護サービス実施状況報告書':'訪問介護サービス実施状況報告書';}
+function hkTitle(p){return hkKind()==='d'?'通所介護サービス実施状況報告書':(hkShougai(p)?'居宅介護サービス実施状況報告書':'訪問介護サービス実施状況報告書');}
+function hkTeikyo(p){if(hkKind()!=='d')return '';const c={};(p.records||[]).forEach(r=>{if(r.start&&r.end){const t=r.start.replace(/^0/,'')+'〜'+r.end.replace(/^0/,'');c[t]=(c[t]||0)+1;}});const ks=Object.keys(c).sort((a,b)=>c[b]-c[a]);return !ks.length?'':ks.length===1?ks[0]:ks.map(t=>t+' '+c[t]+'回').join('、');}
 async function hkLoad(force){
   if(HK.list&&!force){hkPaint();return;}
   HK.err='';
   try{
-    if(isOffice()&&!HK.months){try{HK.months=await api('hkMonths',{},true);}catch(e){HK.months=[];}}
-    const r=await api('hkList',{ym:hkYm()},true);HK.list=r.people||[];HK.canAll=!!r.canAll;
+    if(isOffice()&&!HK.months){try{HK.months=await hkApi('hkMonths',{},true);}catch(e){HK.months=[];}}
+    const r=await hkApi('hkList',{ym:hkYm()},true);HK.list=r.people||[];HK.canAll=!!r.canAll;
   }catch(e){HK.list=[];HK.err=e.message;}
   hkPaint();
 }
@@ -2835,7 +2842,7 @@ function hkBadge(p){
 function vHk(){
   const {y,m}=hkParts();
   const months=[...new Set([hkDefaultYm(),hkYm(),...(HK.months||[])])].sort().reverse();
-  return `<div class="card"><h2>ヘルパー 実施状況報告書</h2>
+  return `<div class="card"><div class="row" style="gap:6px;margin-bottom:6px">${['h','d'].map(k=>`<button class="btn"${k===hkKind()?' style="background:var(--accent);color:#fff"':''} onclick="hkSetKind('${k}')">${HK_CFG[k].label}</button>`).join('')}</div><h2>${hkC().label} 実施状況報告書</h2>
   <p class="note">${HK.canAll||isOffice()?'全員分が出ます。担当者で絞り込めます。':'あなたが担当の利用者だけが出ます。'}文章を確かめて、直すところがあれば直して「保存」、よければ「確定」を押してください。確定したものが、ケアマネさんあての報告書になります。</p>
   <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px">
    <label>対象月 <select onchange="HK.ym=this.value;HK.list=null;HK.open='';hkLoad()">${months.map(v=>`<option value="${v}"${v===hkYm()?' selected':''}>${v.slice(0,4)}年${+v.slice(5)}月</option>`).join('')}</select></label>
@@ -2880,36 +2887,36 @@ function hkCard(p){
     ${HK.canAll&&!lock?`<label class="note"><input type="checkbox"${p.exclude?' checked':''} onchange="hkExclude('${esc(p.uid)}',this.checked)"> この人は報告書を作らない</label>`:''}
     ${p.editedBy?`<span class="note">最後に直した人：${esc(p.editedBy)} ${esc(String(p.editedAt||'').slice(5,16).replace('-','/').replace('T',' '))}</span>`:''}
    </div>
-   <details style="margin-top:8px"><summary class="note">この月のサービスご提供実績（${(p.records||[]).length}件）</summary>
-    <table class="rtable" style="font-size:12px"><tr><th>日付</th><th>時間</th><th>担当</th><th>サービス</th><th>実施内容</th><th>特記事項</th></tr>
+   <details style="margin-top:8px"><summary class="note">${hkC().recs}（${(p.records||[]).length}${hkKind()==='d'?'日':'件'}）</summary>
+    <table class="rtable" style="font-size:12px"><tr><th>日付</th><th>時間</th><th>${hkKind()==='d'?'記録した職員':'担当'}</th><th>サービス</th><th>実施内容</th><th>特記事項</th></tr>
     ${(p.records||[]).map(r=>`<tr><td data-l="日付">${m}/${r.day}(${HK_WD[hkDow(y,m,r.day)]})</td><td data-l="時間">${esc(r.start?r.start+'〜'+r.end:'')}</td><td data-l="担当">${esc(r.staff)}</td><td data-l="サービス">${esc(r.service)}</td><td data-l="実施内容" style="white-space:pre-wrap">${esc(r.done)}</td><td data-l="特記事項" style="white-space:pre-wrap">${esc(r.note)}</td></tr>`).join('')}</table></details>
   </div>`;
 }
 function hkFields(){const f={narrative:$('#hkN').value,cmOffice:$('#hkO').value.trim(),cmName:$('#hkC').value.trim(),care:$('#hkK').value.trim(),kinyu:$('#hkW').value.trim()};const t=$('#hkT');if(t)f.tanto=t.value.trim();return f;}
 function hkPut(p){const i=(HK.list||[]).findIndex(x=>x.uid===p.uid);if(i>=0)HK.list[i]=p;else HK.list.push(p);}
-async function hkSave(uid){try{const p=await api('hkSave',{ym:hkYm(),uid,fields:hkFields()});hkPut(p);HK.msg='保存しました：'+p.name+' 様';}catch(e){alert('保存できませんでした：'+e.message);return;}hkPaintAll();}
+async function hkSave(uid){try{const p=await hkApi('hkSave',{ym:hkYm(),uid,fields:hkFields()});hkPut(p);HK.msg='保存しました：'+p.name+' 様';}catch(e){alert('保存できませんでした：'+e.message);return;}hkPaintAll();}
 async function hkConfirm(uid,on){
   try{
-    if(on){const p0=await api('hkSave',{ym:hkYm(),uid,fields:hkFields()});hkPut(p0);}
-    const p=await api('hkConfirm',{ym:hkYm(),uid,on});hkPut(p);HK.msg=(on?'確定しました：':'確定を外しました：')+p.name+' 様';
+    if(on){const p0=await hkApi('hkSave',{ym:hkYm(),uid,fields:hkFields()});hkPut(p0);}
+    const p=await hkApi('hkConfirm',{ym:hkYm(),uid,on});hkPut(p);HK.msg=(on?'確定しました：':'確定を外しました：')+p.name+' 様';
     if(on){const next=hkRows().find(x=>!x.confirmed&&!x.exclude&&x.uid!==uid);HK.open=next?next.uid:'';}
   }catch(e){alert((on?'確定':'確定を外す')+'できませんでした：'+e.message);return;}
   hkPaintAll();
 }
-async function hkExclude(uid,v){try{const p=await api('hkSave',{ym:hkYm(),uid,fields:{exclude:v}});hkPut(p);}catch(e){alert(e.message);}hkPaintAll();}
+async function hkExclude(uid,v){try{const p=await hkApi('hkSave',{ym:hkYm(),uid,fields:{exclude:v}});hkPut(p);}catch(e){alert(e.message);}hkPaintAll();}
 function hkPaintAll(){const m=$('#hkMsg');if(m)m.textContent=HK.msg;hkPaint();if($('#hkPdf')&&$('#hkPdf').innerHTML)hkPdfPanel();}
 
 // ----- 拡張機能（事務のパソコン）から取り込む：拡張機能がこのページに入れた橋渡し（bridge）と postMessage でやりとりする
 function hkFromExt(ym){return new Promise((resolve,reject)=>{
-  const id='hk'+Date.now();const t=setTimeout(()=>{window.removeEventListener('message',h);reject(new Error('拡張機能から返事がありません。このパソコンのChromeに「アロハ ヘルパー実施状況報告書」（1.3.0以降）が入っているか確かめてください。'));},8000);
+  const id='hk'+Date.now();const c=hkC();const t=setTimeout(()=>{window.removeEventListener('message',h);reject(new Error('拡張機能から返事がありません。このパソコンのChromeに「'+c.ext+'」が入っているか確かめてください。'));},8000);
   function h(ev){const d=ev.data;if(ev.source!==window||!d||d.hkRes!==id)return;clearTimeout(t);window.removeEventListener('message',h);d.error?reject(new Error(d.error)):resolve(d.data);}
-  window.addEventListener('message',h);window.postMessage({hkReq:'export',id,ym},'*');});}
+  window.addEventListener('message',h);window.postMessage({hkReq:c.req,id,ym},'*');});}
 async function hkDeleteMonth(){
   const ym=hkYm(),rows=HK.list||[];
   if(!rows.length){alert(ym+' はポータルに入っていません。');return;}
   const done=rows.filter(p=>p.confirmed).length;
   if(!confirm(`${ym.slice(0,4)}年${+ym.slice(5)}月の報告書 ${rows.length}人分を、ポータルから消します。`+(done?`\n確定済みの ${done}人分も消えます。`:'')+'\n元にはもどせません。拡張機能の中のデータは消えません。よろしいですか？'))return;
-  try{await api('hkDelete',{ym});HK.msg=`${ym.slice(0,4)}年${+ym.slice(5)}月の報告書をポータルから消しました。`;HK.months=null;await hkLoad(true);hkPaintAll();}
+  try{await hkApi('hkDelete',{ym});HK.msg=`${ym.slice(0,4)}年${+ym.slice(5)}月の報告書をポータルから消しました。`;HK.months=null;await hkLoad(true);hkPaintAll();}
   catch(e){alert('消せませんでした：'+e.message);}
 }
 async function hkImport(){
@@ -2920,7 +2927,7 @@ async function hkImport(){
     if(!people.length){alert(ym+' の報告書が拡張機能にありません。拡張機能の画面で対象月を合わせて「カイポケから読み込む」→「AIでまとめる」をしてから押してください。');return;}
     const noAi=people.filter(p=>!p.exclude&&!String(p.narrative||'').trim()).length;
     if(!confirm(`${ym.slice(0,4)}年${+ym.slice(5)}月の報告書 ${people.length}人分をポータルに取り込みます。`+(noAi?`\n（AIのまとめがまだの人が ${noAi}人います）`:'')+'\n職員が直した文章と確定は消えません。よろしいですか？'))return;
-    const r=await api('hkImport',{ym,people});
+    const r=await hkApi('hkImport',{ym,people});
     HK.msg=`取り込みました：新しく ${r.added}人・更新 ${r.updated}人・確定済みのため変えなかった ${r.kept}人（全部で ${r.total}人）`;
     HK.months=null;await hkLoad(true);hkPaintAll();
   }catch(e){alert('取り込めませんでした：'+e.message);}
@@ -2935,7 +2942,7 @@ function hkGroups(){
   return Object.keys(g).sort((a,b)=>a.localeCompare(b,'ja')).map(k=>g[k]);
 }
 function hkSafe(s){return String(s||'').replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim();}
-function hkFileName(gr){const {y,m}=hkParts();return hkSafe('訪問報告_'+String(y).slice(2)+'.'+m+'_'+gr.office+(gr.cm?'_'+gr.cm+'様':''))+'.pdf';}
+function hkFileName(gr){const {y,m}=hkParts();return hkSafe(hkC().file+String(y).slice(2)+'.'+m+'_'+gr.office+(gr.cm?'_'+gr.cm+'様':''))+'.pdf';}
 function hkPdfPanel(){
   const box=$('#hkPdf');if(!box)return;const gs=hkGroups();
   box.innerHTML=`<div class="card"><h2>ケアマネ別PDF（確定した人だけ・あいうえお順）</h2>
@@ -2957,10 +2964,10 @@ function hkSheet(p){
    <div style="text-align:center;font-size:14pt;font-weight:700;margin-bottom:14pt">${hkTitle(p)}</div>
    <div style="margin-bottom:12pt">報告年月日　${rd}</div><div>${esc(p.cmOffice||'')}</div><div style="font-size:12pt;font-weight:700;margin-bottom:12pt">${p.cmName?esc(p.cmName)+' 様':'&nbsp;'}</div>
    <table style="width:100%;border-collapse:collapse;table-layout:fixed"><colgroup>${'<col style="width:14.3%">'.repeat(7)}</colgroup>
-    <tr><td style="${lbl}">氏名</td><td colspan="2" style="${td}">${esc(p.name)} 様</td><td colspan="2"></td><td colspan="2" style="${td};text-align:center">${HK_OFFICE}</td></tr>
-    <tr><td style="${lbl}">${sg?'障害支援区分':'要介護度'}</td><td colspan="2" style="${td}">${esc(p.care||'')}</td><td colspan="2"></td><td style="${lbl}">管理者</td><td style="${td}">${HK_KANRI}</td></tr>
-    <tr><td colspan="5"></td><td style="${lbl}">記入者</td><td style="${td}">${esc(p.kinyu||p.tanto||'')}</td></tr></table>
-   <div style="${band}">サービス提供の実施状況</div><div style="font-weight:700;padding:3pt 4pt">${y}年${m}月　訪問回数 ${hkVisits(p)} 回</div>${cal}
+    <tr><td style="${lbl}">氏名</td><td colspan="2" style="${td}">${esc(p.name)} 様</td><td colspan="2"></td><td colspan="2" style="${td};text-align:center">${hkC().office}</td></tr>
+    <tr><td style="${lbl}">${sg?'障害支援区分':'要介護度'}</td><td colspan="2" style="${td}">${esc(p.care||'')}</td><td colspan="2"></td><td style="${lbl}">管理者</td><td style="${td}">${hkC().kanri}</td></tr>
+    <tr><td colspan="5"></td><td style="${lbl}">記入者</td><td style="${td}">${esc(p.kinyu||(hkKind()==='d'?'菊地　順子':p.tanto)||'')}</td></tr></table>
+   <div style="${band}">サービス提供の実施状況</div><div style="font-weight:700;padding:3pt 4pt">${y}年${m}月　${hkC().count} ${hkVisits(p)} 回${hkTeikyo(p)?'（'+esc(hkTeikyo(p))+'）':''}</div>${cal}
    <div style="${band}">様子及び提供時の状況</div><div style="border:.75pt solid #000;min-height:52mm;padding:6pt 7pt;font-size:10pt;line-height:1.75;white-space:pre-wrap">${esc(p.narrative||'')}</div></div>`;
 }
 async function hkMakePdf(list,label){
@@ -2975,7 +2982,7 @@ function hkDownload(blob,name){const u=URL.createObjectURL(blob);const a=documen
 async function hkPdfOne(i){const g=hkGroups()[i];if(!g)return;try{hkDownload(await hkMakePdf(g.done,'PDFを作っています'),hkFileName(g));}catch(e){alert('PDFを作れませんでした：'+e.message);}}
 async function hkZipAll(){const gs=hkGroups().filter(g=>g.done.length);if(!gs.length){alert('確定した報告書がありません。');return;}
   try{await hkLoadLibs();const zip=new JSZip();for(let i=0;i<gs.length;i++)zip.file(hkFileName(gs[i]),await hkMakePdf(gs[i].done,'ZIP '+(i+1)+'/'+gs.length+'件目'));
-    const {y,m}=hkParts();hkDownload(await zip.generateAsync({type:'blob'}),hkSafe('訪問報告_'+String(y).slice(2)+'.'+m+'_ケアマネ別')+'.zip');}catch(e){alert('ZIPを作れませんでした：'+e.message);}}
+    const {y,m}=hkParts();hkDownload(await zip.generateAsync({type:'blob'}),hkSafe(hkC().file+String(y).slice(2)+'.'+m+'_ケアマネ別')+'.zip');}catch(e){alert('ZIPを作れませんでした：'+e.message);}}
 
 // ===== 入退院・区変など（利用者の動きを1か所にまとめる：入院・退院・入所・終了・再開・申請・区変・ショート）2026/11/27 田宮さんの要望 =====
 const IDOU_KINDS=['入院','退院','入所','終了','再開','申請','区変','ショート','その他'];
