@@ -2841,7 +2841,8 @@ function hkBadge(p){
 }
 function vHk(){
   const {y,m}=hkParts();
-  const months=[...new Set([hkDefaultYm(),hkYm(),...(HK.months||[])])].sort().reverse();
+  const thisYm=(()=>{const d=new Date(TODAY);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');})(); // 今月の分も選べるように
+  const months=[...new Set([thisYm,hkDefaultYm(),hkYm(),...(HK.months||[])])].sort().reverse();
   return `<div class="card"><div class="row" style="gap:6px;margin-bottom:6px">${['h','d'].map(k=>`<button class="btn"${k===hkKind()?' style="background:var(--accent);color:#fff"':''} onclick="hkSetKind('${k}')">${HK_CFG[k].label}</button>`).join('')}</div><h2>${hkC().label} 実施状況報告書</h2>
   <p class="note">${HK.canAll||isOffice()?'全員分が出ます。担当者で絞り込めます。':'あなたが担当の利用者だけが出ます。'}文章を確かめて、直すところがあれば直して「保存」、よければ「確定」を押してください。確定したものが、ケアマネさんあての報告書になります。</p>
   <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px">
