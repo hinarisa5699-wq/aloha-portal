@@ -1959,16 +1959,20 @@ function talkJump(k,mi){window.__talkJumpKey=k+'|'+mi;/* 色が付くのは押�
 // 未返信（2026/12/23）：自分あてに届いたのに、そのあと自分が返信していないメッセージ。個人・何人か選んだトークは全部、利用者グループ・部署は自分の名前が書かれたものだけ。30日以内。
 // 「返信不要」を押したら、やることの「済んだもの」に記録して出さない（どの端末でも同じ）
 function talkUnreplied(){if(!ME||!LWQ||LWQ.err)return[];const all=talkThreads();const kindOf=k=>k.startsWith('g:d:')?'d':k.startsWith('g:m:')?'p':k.startsWith('g:')?'g':'p';
-  const nm=normName(ME.name);const given=String(ME.name||'').split(/[\s　]+/)[1]||'';const mention=t=>{const x=normName(t||'');return x.includes(nm)||(given.length>=1&&x.includes(given+'さん'));};
+  const nm=normName(ME.name);const al=talkAliases();const mention=t=>{const x=normName(t||'');if(x.includes(nm))return true;return al.some(a=>{const n=normName(a);return n&&(x.includes(n+'さん')||x.includes(n+'様')||x.includes(n+'さま')||x.includes('@'+n)||x.includes('＠'+n)||x.includes(n+'へ'));});};
   const lim=Date.now()-30*864e5;const out=[];
   for(const k in all){const t=all[k];const kd=kindOf(k);let lastMine=-1;t.msgs.forEach((m,i)=>{if(m.mine)lastMine=i;});
-    const pend=[];t.msgs.forEach((m,i)=>{if(i<=lastMine||m.mine||!m.iid||(m.x&&m.x.status==='del')||(m.at||0)<lim)return;if(k.startsWith('g:')&&!(m.toMe&&mention(m.text)))return;if(['確認しました','対応完了'].includes(talkMyReact(m)))return;/* グループ（何人か選んだものも）は自分の名前が書かれたものだけ */pend.push({m,i});});
+    const pend=[];t.msgs.forEach((m,i)=>{if(i<=lastMine||m.mine||!m.iid||(m.x&&m.x.status==='del')||(m.at||0)<lim)return;if(k.startsWith('g:')&&!mention(m.text))return;if(['確認しました','対応完了'].includes(talkMyReact(m)))return;/* グループ（何人か選んだものも）は自分の名前が書かれたものだけ */pend.push({m,i});});
     if(!pend.length)continue;const last=pend[pend.length-1];const key='rp:'+k+'|'+last.m.iid;if(sysDoneHas(key))continue;
     out.push({k,t,kd,m:last.m,mi:last.i,n:pend.length,key});}
   return out.sort((a,b)=>(b.m.at||0)-(a.m.at||0));}
+// 自分の呼ばれ方（下の名前・ひらがな・カタカナなど）。この端末に保存。前垣 茜さんは「茜・あかね・アカネ」が最初から入る
+function talkAliases(){let v=null;try{v=localStorage.getItem('talkAlias_'+ME.id);}catch(e){}if(v==null){const g=String(ME.name||'').split(/[\s　]+/)[1]||'';v=[g].concat(normName(ME.name)===normName('前垣 茜')?['あかね','アカネ']:[]).filter(Boolean).join('、');}return v.split(/[、,，\s]+/).filter(Boolean);}
+function talkAliasSave(v){try{localStorage.setItem('talkAlias_'+ME.id,v);}catch(e){}talkPaint();}
 function talkUnrepliedHtml(){const list=talkUnreplied();const ic={p:'👤',g:'👥',d:'🏢'};
-  if(!list.length)return '<p class="note" style="padding:8px">返信していない自分あてのメッセージはありません。</p>';
-  return `<p class="note">自分あてに届いて、まだ返信していないメッセージです（30日以内）。押すとそのメッセージへ飛びます。返信するか、👍了解・✅対応完了を押すと消えます（トークの返事ボタンと同じです）。👀確認中・⏸保留中は印を付けて残ります。返信がいらないものは「返信不要」。</p>`+list.map(r=>`<div class="row" style="padding:8px 6px;border-bottom:1px solid var(--line);align-items:flex-start"><div style="flex:1;cursor:pointer" onclick="talkJump('${esc(r.k)}',${r.mi})"><b>${ic[r.kd]} ${esc(r.t.name)}</b> <span class="note">${esc(lwTime(r.m.at))}${r.n>1?'・'+r.n+'件':''}</span>${talkMyReact(r.m)?` <span class="tag amber">${esc(talkMyReact(r.m))}</span>`:''}<div class="note">${esc(r.m.who||'')}：${esc(String(r.m.text||'').replace(/\s+/g,' ').slice(0,90))}</div></div>${talkQuickBtns(r)}</div>`).join('');}
+  const aliasBox=`<div class="row" style="gap:6px;margin-bottom:6px"><span class="note">呼ばれる名前</span><input value="${esc(talkAliases().join('、'))}" style="flex:1;min-width:160px" onchange="talkAliasSave(this.value)" placeholder="例：茜、あかね、アカネ"></div>`;
+  if(!list.length)return aliasBox+'<p class="note" style="padding:8px">返信していない自分あてのメッセージはありません。</p>';
+  return aliasBox+`<p class="note">個人トークで届いたものと、グループ・部署で「○○さん」「○○さんへ」「＠○○」と名前で呼ばれたもののうち、まだ返信していないメッセージです（30日以内）。押すとそのメッセージへ飛びます。返信するか、👍了解・✅対応完了を押すと消えます（トークの返事ボタンと同じです）。👀確認中・⏸保留中は印を付けて残ります。返信がいらないものは「返信不要」。</p>`+list.map(r=>`<div class="row" style="padding:8px 6px;border-bottom:1px solid var(--line);align-items:flex-start"><div style="flex:1;cursor:pointer" onclick="talkJump('${esc(r.k)}',${r.mi})"><b>${ic[r.kd]} ${esc(r.t.name)}</b> <span class="note">${esc(lwTime(r.m.at))}${r.n>1?'・'+r.n+'件':''}</span>${talkMyReact(r.m)?` <span class="tag amber">${esc(talkMyReact(r.m))}</span>`:''}<div class="note">${esc(r.m.who||'')}：${esc(String(r.m.text||'').replace(/\s+/g,' ').slice(0,90))}</div></div>${talkQuickBtns(r)}</div>`).join('');}
 // 未返信のボタン（2026/12/23）：トークの返事ボタン（👍確認しました＝了解・✅対応完了・👀確認中・⏸保留中）と同じものを押す。トーク側で押しても同じ。
 // 👍確認しました・✅対応完了を押したら未返信から消える。👀確認中・⏸保留中は印を付けたまま残る（済んだら✅対応完了）
 function talkMyReact(m){const r=m&&m.x&&m.x.react;return (r&&r[ME.id]&&r[ME.id].r)||'';}
