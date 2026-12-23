@@ -96,8 +96,7 @@ async function kaipokeTab(say){
 }
 async function waitManualLogin(tab,say,noCred){
   let cur=await chrome.tabs.get(tab.id).catch(()=>null);
-  if(noCred) say({type:'progress',text:'カイポケのID・パスワードが拡張機能に保存されていないので、自動ログインできません。拡張機能の設定画面を開きました（入れておくと次から自動でログインします）'});
-  if(noCred) try{ chrome.runtime.openOptionsPage(); }catch(e){}
+  if(noCred) say({type:'progress',text:'カイポケのログイン画面を開きました。1回だけ手でログインしてください（ログインした法人ID・ID・パスワードを覚えて、次からは自動でログインします）'});
   try{ await chrome.tabs.update(tab.id,{active:true}); if(cur&&cur.windowId!=null) await chrome.windows.update(cur.windowId,{focused:true}); }catch(e){}
   const LIMIT=5*60*1000, start=Date.now(); let lastSay=0;
   while(Date.now()-start<LIMIT){
