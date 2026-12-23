@@ -1945,9 +1945,9 @@ function talkSearchHtml(q,hit){const all=talkThreads();const kindOf=k=>k.startsW
   res.sort((a,b)=>(b.m.at||0)-(a.m.at||0));const seen=new Set();const rows=[];
   for(const r of res){const key=r.k+'|'+r.mi+'|'+(r.nameHit?1:0);if(seen.has(key))continue;seen.add(key);if(rows.length>=150)break;
     const txt=String(r.m.text||'').replace(/\s+/g,' ');const qi=txt.toLowerCase().indexOf(String(STATE.talkQ||'').trim().toLowerCase());const sn=qi>20?'…'+txt.slice(qi-20,qi+60):txt.slice(0,80);
-    rows.push(`<div class="${r.k===TALK_SEL?'on':''}" onclick="talkJump('${esc(r.k)}',${r.mi})"><b>${ic[kindOf(r.k)]} ${esc(r.t.name)}</b> <span class="note">${r.m.at?esc(lwTime(r.m.at)):''}</span><div class="note">${r.nameHit?'名前が一致':esc(r.m.who||'')+'：'}${r.nameHit?'':esc(sn)}</div></div>`);}
+    rows.push(`<div class="${window.__talkJumpKey===r.k+'|'+r.mi?'on':''}" onclick="talkJump('${esc(r.k)}',${r.mi})"><b>${ic[kindOf(r.k)]} ${esc(r.t.name)}</b> <span class="note">${r.m.at?esc(lwTime(r.m.at)):''}</span><div class="note">${r.nameHit?'名前が一致':esc(r.m.who||'')+'：'}${r.nameHit?'':esc(sn)}</div></div>`);}
   return `<p class="note" style="padding:2px 6px">個人・利用者グループ・部署をまとめて探しました（${rows.length}件${res.length>150?'・新しい150件':''}）</p>`+(rows.join('')||'<p class="note" style="padding:6px">見つかりません</p>');}
-function talkJump(k,mi){const kindOf=x=>x.startsWith('g:d:')?'d':x.startsWith('g:m:')?'p':x.startsWith('g:')?'g':'p';STATE.talkKind=kindOf(k);TALK_SEL=k;STATE.talkChat=true;window.__talkPainted=null;window.__talkPos=null;talkPaint();
+function talkJump(k,mi){window.__talkJumpKey=k+'|'+mi;/* 色が付くのは押した1件だけ */const kindOf=x=>x.startsWith('g:d:')?'d':x.startsWith('g:m:')?'p':x.startsWith('g:')?'g':'p';STATE.talkKind=kindOf(k);TALK_SEL=k;STATE.talkChat=true;window.__talkPainted=null;window.__talkPos=null;talkPaint();
   setTimeout(()=>{const el=document.querySelector('#talkMsgs [data-mi="'+mi+'"]');if(!el)return;el.scrollIntoView({block:'center'});el.style.transition='box-shadow .3s';el.style.boxShadow='0 0 0 3px #f5a623';setTimeout(()=>{el.style.boxShadow='';},4000);
     // 探した言葉を黄色で目立たせ、その場所へ動かす（長い文でも言葉の位置が見える）
     const w=String(STATE.talkQ||'').trim();let first=null;if(w){const tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const ns=[];while(tw.nextNode())ns.push(tw.currentNode);
