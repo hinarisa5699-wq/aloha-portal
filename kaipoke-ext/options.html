@@ -1,0 +1,17 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>カイポケ自動ログインの設定</title>
+<style>body{font-family:"Yu Gothic UI",Meiryo,sans-serif;max-width:520px;margin:30px auto;padding:0 16px;color:#333}
+h1{font-size:20px;color:#0b7a6e}label{display:block;margin:14px 0 4px;font-weight:bold}
+input[type=text],input[type=password]{width:100%;font-size:16px;padding:8px;box-sizing:border-box;border:1px solid #aaa;border-radius:6px}
+button{margin-top:18px;font-size:16px;padding:10px 24px;border:0;border-radius:8px;background:#0b7a6e;color:#fff;cursor:pointer}
+button.sub{background:#999}#msg{margin-top:14px;font-weight:bold;color:#0b7a6e}.note{font-size:13px;color:#666;line-height:1.7}</style></head>
+<body><h1>カイポケ自動ログインの設定</h1>
+<p class="note">ポータルの「カイポケから更新」を押したとき、カイポケにログインしていなければ、ここのID・パスワードで自動でログインします。<br>
+ログインできないときは、カイポケのキャッシュを消してやり直します。<br>
+入れた内容は、このパソコンのChromeの中だけに保存されます（ポータルには送りません）。</p>
+<label for="corp">法人ID</label><input id="corp" type="text" autocomplete="off">
+<label for="id">ユーザーID</label><input id="id" type="text" autocomplete="off">
+<label for="pw">パスワード</label><input id="pw" type="password" autocomplete="new-password">
+<label style="font-weight:normal"><input id="show" type="checkbox"> パスワードを表示する</label>
+<button id="save">保存する</button> <button id="del" class="sub">消す</button>
+<div id="msg"></div>
+<script src="options.js"></script></body></html>
