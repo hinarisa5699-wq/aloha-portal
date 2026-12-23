@@ -1948,7 +1948,11 @@ function talkSearchHtml(q,hit){const all=talkThreads();const kindOf=k=>k.startsW
     rows.push(`<div class="${r.k===TALK_SEL?'on':''}" onclick="talkJump('${esc(r.k)}',${r.mi})"><b>${ic[kindOf(r.k)]} ${esc(r.t.name)}</b> <span class="note">${r.m.at?esc(lwTime(r.m.at)):''}</span><div class="note">${r.nameHit?'名前が一致':esc(r.m.who||'')+'：'}${r.nameHit?'':esc(sn)}</div></div>`);}
   return `<p class="note" style="padding:2px 6px">個人・利用者グループ・部署をまとめて探しました（${rows.length}件${res.length>150?'・新しい150件':''}）</p>`+(rows.join('')||'<p class="note" style="padding:6px">見つかりません</p>');}
 function talkJump(k,mi){const kindOf=x=>x.startsWith('g:d:')?'d':x.startsWith('g:m:')?'p':x.startsWith('g:')?'g':'p';STATE.talkKind=kindOf(k);TALK_SEL=k;STATE.talkChat=true;window.__talkPainted=null;window.__talkPos=null;talkPaint();
-  setTimeout(()=>{const el=document.querySelector('#talkMsgs [data-mi="'+mi+'"]');if(!el)return;el.scrollIntoView({block:'center'});el.style.transition='box-shadow .3s';el.style.boxShadow='0 0 0 3px #f5a623';setTimeout(()=>{el.style.boxShadow='';},4000);if(talkNarrow())window.scrollTo(0,el.getBoundingClientRect().top+window.scrollY-120);},50);}
+  setTimeout(()=>{const el=document.querySelector('#talkMsgs [data-mi="'+mi+'"]');if(!el)return;el.scrollIntoView({block:'center'});el.style.transition='box-shadow .3s';el.style.boxShadow='0 0 0 3px #f5a623';setTimeout(()=>{el.style.boxShadow='';},4000);
+    // 探した言葉を黄色で目立たせ、その場所へ動かす（長い文でも言葉の位置が見える）
+    const w=String(STATE.talkQ||'').trim();let first=null;if(w){const tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const ns=[];while(tw.nextNode())ns.push(tw.currentNode);
+      for(const n of ns){const i=n.nodeValue.toLowerCase().indexOf(w.toLowerCase());if(i<0)continue;const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+w.length);const mk=document.createElement('mark');mk.style.background='#ffe066';try{r.surroundContents(mk);}catch(e){continue;}if(!first)first=mk;}}
+    (first||el).scrollIntoView({block:'center'});},50);}
 function talkFilter(){const el=$('#talkList');if(el)el.innerHTML=talkListHtml(TALK_CUR.th,TALK_CUR.ids);}
 // すぐ送信の確認画面：文章と送り先を大きく表示。「確認して送信」で待機時間なしで送る
 function talkNowConfirm(body,T){return new Promise(res=>{const names=body.to.map(id=>(S.staffList.find(x=>String(x.id)===String(id))||{}).name||id);
