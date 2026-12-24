@@ -289,9 +289,11 @@ async function api(action,params={},quiet){
   if(!quiet)busy(action==='getPhoto'?'':'通信中…');
   try{
     let lastErr;
-    for(let i=0;i<3;i++){
+    for(let i=0;i<5;i++){
       let r;try{r=await fetch(API(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({action,token:TOKEN},params))});}catch(e){lastErr=new Error('サーバーにつながりませんでした（ネット接続を確認してください）');await new Promise(r=>setTimeout(r,1500));continue;}
       const t=await r.text();let j;try{j=JSON.parse(t);}catch(e){lastErr=new Error('サーバーの応答が読めませんでした');await new Promise(r=>setTimeout(r,1500));continue;}
+      // サーバーが混んでいて順番待ちが長すぎたとき（ロックのタイムアウト）は、処理されていないので少し待って自動でやり直す 2026/12/24
+      if(!j.ok&&/ロックのタイムアウト|Lock timeout|lock/i.test(j.error||'')&&i<4){lastErr=new Error('サーバーが混み合っています。少し時間をおいてもう一度お試しください');await new Promise(r=>setTimeout(r,1500*(i+1)));continue;}
       if(!j.ok){if(/ログインしてください|期限が切れ/.test(j.error||'')&&!['login','setupStatus','initStaff'].includes(action)){TOKEN='';try{localStorage.removeItem('portalToken');}catch(e){}cacheClear();ME=null;}throw new Error(j.error||'エラー');}
       return j.data;
     }
@@ -626,7 +628,9 @@ const isMe=name=>ME&&normName(name)===normName(ME.name);
 const DEPTS=['ヘルパー','ナース','ケアマネ','デイ','アロハハウス','アロハハウス調理','事務'];
 async function doLogin(){
   const id=$('#lid').value.trim(),pw=$('#lpw').value;$('#lmsg').textContent='';
-  try{const r=await api('login',{id,pw});TOKEN=r.token;try{localStorage.setItem('portalToken',TOKEN);}catch(e){}
+  try{$('#lmsg').textContent='ログインしています…';const r=await api('login',{id,pw});TOKEN=r.token;try{localStorage.setItem('portalToken',TOKEN);}catch(e){}
+    // トークの読み込みを、データの読み込みと同時に始める（順番に待たない） 2026/12/24
+    window.__lwPre=api('lwList',{},true).catch(()=>null);$('#lmsg').textContent='データを読み込んでいます…';
     await loadAll();TAB=r.mustChange?'setpass':'home';render();}
   catch(e){$('#lmsg').textContent=e.message;}
 }
@@ -1733,7 +1737,7 @@ async function delItem(k,id){if(!confirm('削除しますか？'))return;S[k]=S[
 
 // ===== LINE WORKS送信（幹部・管理者） =====
 let LWQ=null;
-async function lwLoad(){try{const r=await api('lwList',{},true);LWQ=r;setTimeout(()=>talkAutoExtract().catch(()=>{}),0);try{localStorage.setItem('lwq_'+ME.id,JSON.stringify(Object.assign({},r,{list:(r.list||[]).slice().sort((a,b)=>b.at-a.at).slice(0,400)})));}catch(e){}}catch(e){if(!LWQ||LWQ.err)LWQ={err:e.message,list:[]};}
+async function lwLoad(){try{let r=null;if(window.__lwPre){const p=window.__lwPre;window.__lwPre=null;r=await p;}if(!r)r=await api('lwList',{},true);LWQ=r;setTimeout(()=>talkAutoExtract().catch(()=>{}),0);try{localStorage.setItem('lwq_'+ME.id,JSON.stringify(Object.assign({},r,{list:(r.list||[]).slice().sort((a,b)=>b.at-a.at).slice(0,400)})));}catch(e){}}catch(e){if(!LWQ||LWQ.err)LWQ={err:e.message,list:[]};}
   for(const x of (LWQ&&LWQ.list)||[])if(x.status==='wait'&&x.soon&&x.by===ME.name&&!TALK_FL.has(x.id)){TALK_FL.add(x.id);talkFlushLater(x.at);}const b=$('#lwHist');if(b)b.innerHTML=lwHistHtml();talkPaint();const ib=$('#lwInbox');if(ib)ib.outerHTML=lwInboxCard();talkBadge();}
 // ===== トーク：あて先の職員ごとに、送った文・届いた返信を吹き出しで並べ、そこから返信できる =====
 let TALK_SEL='';
@@ -2035,7 +2039,9 @@ async function talkSend(now){window.__talkPainted=null;/* 送ったあとは一�
   if(TALK_IMG){body.img=TALK_IMG;if(TALK_FNAME)body.fileName=TALK_FNAME;}if(!at&&!now)body.soon=true;
   // すぐ送信（2026/11/24）：待機なしで送るので、文章と送り先を大きく出して確認してから送る
   if(now&&!(await talkNowConfirm(body,T)))return;
-  $('#talkBtn').disabled=true;try{const r=await api('lwSend',body);$('#talkIn').value='';TALK_IMG='';TALK_FNAME='';TALK_REPLY=null;if(r.queued&&r.item.soon)talkFlushLater(r.item.at);else if(r.queued)alert(lwTime(r.item.at)+' に送る予約をしました');delete TALK_NEW[TALK_SEL];if(!r.queued&&r.item&&r.item.result&&r.item.result.failed.length)alert('LINE WORKSに届かなかった人：'+r.item.result.failed.map(f=>f.name).join('、')+'（未登録など）');await lwLoad();}catch(e){alert(e.message);}const b=$('#talkBtn');if(b)b.disabled=false;}
+  const kp={sel:TALK_SEL,text:$('#talkIn').value,img:TALK_IMG,fn:TALK_FNAME,rep:TALK_REPLY};$('#talkIn').value='';TALK_IMG='';TALK_FNAME='';TALK_REPLY=null;try{const ib=$('#talkImgBox');if(ib)ib.innerHTML=talkImgChip();talkReplyPaint();}catch(e){}
+  toast('送信しています…（そのまま操作できます）');
+  try{const r=await api('lwSend',body,true);toast(r.queued?'予約しました':'送信しました');if(r.queued&&r.item.soon)talkFlushLater(r.item.at);else if(r.queued)alert(lwTime(r.item.at)+' に送る予約をしました');delete TALK_NEW[TALK_SEL];if(!r.queued&&r.item&&r.item.result&&r.item.result.failed.length)alert('LINE WORKSに届かなかった人：'+r.item.result.failed.map(f=>f.name).join('、')+'（未登録など）');await lwLoad();}catch(e){const ti=$('#talkIn');if(TALK_SEL===kp.sel&&ti&&!ti.value.trim()){ti.value=kp.text;TALK_IMG=kp.img;TALK_FNAME=kp.fn;TALK_REPLY=kp.rep;try{const ib=$('#talkImgBox');if(ib)ib.innerHTML=talkImgChip();talkReplyPaint();}catch(e2){}}alert('送れませんでした：'+e.message+'\n（文章は入力欄に戻しました。もう一度「送信」を押してください）');}}
 let LW_TICK=0;setInterval(()=>{LW_TICK++;if(!ME||document.visibilityState!=='visible'||($('#talkIn')&&$('#talkIn').value))return;if(TAB==='talk'||TAB==='home'||LW_TICK%2===0)lwLoad();},30000);
 const LW_ST={del:'<span class="tag">取り消し</span>',wait:'<span class="tag">予約中</span>',sent:'<span class="tag green">送信済み</span>',part:'<span class="tag red">一部届かず</span>',err:'<span class="tag red">送れず</span>'};
 const lwTime=ms=>{const d=new Date(ms);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
