@@ -903,9 +903,12 @@ function talkQuoteJump(el,ev){const mm=el.closest('#talkMsgs');if(!mm)return;if(
   if(j<0){toast&&toast('元のメッセージが見つかりませんでした（古いものは出ていないことがあります）');return;}
   const tg=mm.querySelector('[data-mi="'+j+'"]');if(!tg)return;tg.scrollIntoView({block:'center',behavior:'smooth'});
   tg.style.transition='box-shadow .3s, background-color .3s';tg.style.boxShadow='0 0 0 3px #f59e0b';const bg=tg.style.backgroundColor;tg.style.backgroundColor='#fff7d6';setTimeout(()=>{tg.style.boxShadow='';tg.style.backgroundColor=bg;},3000);
-  let b=document.getElementById('talkBackBtn');if(b)b.remove();if(from<0)return;b=document.createElement('button');b.id='talkBackBtn';b.className='btn';b.textContent='↓ 元の場所に戻る';
+  window.__talkBack=from>=0?{sel:TALK_SEL,from}:null;talkBackBtn();}
+// 「元の場所に戻る」ボタン：30秒ごとの描き直しでも消えないよう、描き直しのあとに付け直す
+function talkBackBtn(){const mm=document.getElementById('talkMsgs');let b=document.getElementById('talkBackBtn');if(b)b.remove();const st=window.__talkBack;if(!mm||!st||st.sel!==TALK_SEL)return;const from=st.from;b=document.createElement('button');b.id='talkBackBtn';b.className='btn';b.textContent='↓ 元の場所に戻る';
   b.style.cssText='position:sticky;bottom:6px;left:50%;transform:translateX(-50%);display:block;margin:6px auto 0;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.25)';
-  b.onclick=()=>{const r=mm.querySelector('[data-mi="'+from+'"]');if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.style.transition='box-shadow .3s';r.style.boxShadow='0 0 0 3px #38bdf8';setTimeout(()=>{r.style.boxShadow='';},2000);}b.remove();};mm.appendChild(b);}
+  b.onclick=()=>{const m2=document.getElementById('talkMsgs');const r=m2&&m2.querySelector('[data-mi="'+from+'"]');if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.style.transition='box-shadow .3s';r.style.boxShadow='0 0 0 3px #38bdf8';setTimeout(()=>{r.style.boxShadow='';},2000);}window.__talkBack=null;b.remove();};mm.appendChild(b);}
+(function(){const o=talkPaint;talkPaint=function(){const r=o.apply(this,arguments);try{talkBackBtn();}catch(e){}return r;};})();
 function fmtBar(id){const b=(lab,tip,js)=>`<button type="button" class="btn sub" style="padding:2px 10px;min-width:34px" title="${tip}" onmousedown="event.preventDefault()" onclick="${js}">${lab}</button>`;
   return `<div class="row" style="gap:4px;margin:0 0 4px;flex-wrap:wrap">${b('<b>B</b>','太字',`fmtWrap('${id}','**')`)}${b('<u>U</u>','下線',`fmtWrap('${id}','__')`)}${b('<s>S</s>','取り消し線',`fmtWrap('${id}','~~')`)}${b('・','箇条書き',`fmtLines('${id}','・')`)}${b('①','番号',`fmtLines('${id}','num')`)}</div>`;}
 function fmtWrap(id,mk){const t=document.getElementById(id);if(!t)return;const a=t.selectionStart,e=t.selectionEnd,v=t.value;const sel=v.slice(a,e)||'ここに文字';t.value=v.slice(0,a)+mk+sel+mk+v.slice(e);t.focus();t.setSelectionRange(a+mk.length,a+mk.length+sel.length);}
