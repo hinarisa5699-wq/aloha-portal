@@ -1945,7 +1945,8 @@ function talkUnreadAll(){if(!ME||!LWQ||LWQ.err)return 0;const th=talkThreads();l
 // 未読の数：メニューの「トーク」・画面のタイトル・ホーム画面のアプリのアイコン（対応している端末だけ）
 function talkBadge(){const n=talkUnreadAll();
   document.querySelectorAll('#nav button').forEach(b=>{if(/^トーク/.test(b.textContent)){b.innerHTML='トーク'+(n?` <span class="tag red">${n}</span>`:'');}});
-  document.title=(n?`(${n}) `:'')+'アロハ業務ポータル';
+  // ?auto=kp（記録同期の拡張機能から裏で開かれたとき）は、題名で結果を知らせるので書き換えない
+  if(!/[?&]auto=kp(&|$)/.test(location.search))document.title=(n?`(${n}) `:'')+'アロハ業務ポータル';
   try{if(navigator.setAppBadge){n?navigator.setAppBadge(n):navigator.clearAppBadge();}}catch(e){}}
 async function talkMarkRead(T){
   const ids=T.msgs.filter(m=>m.toMe&&m.iid&&!(m.read||{})[ME.id]&&!TALK_READ_SENT.has(m.iid)).map(m=>m.iid);if(!ids.length)return;
@@ -3146,9 +3147,18 @@ async function alOpen(id){const x=(AL.list||[]).find(v=>v.id===id);if(!x)return;
   try{const r=await api('albumGet',{id},true);if(!$('#alv'))return;const [h,b64]=r.data.split(',');const mime=h.slice(5).replace(';base64','');const bin=atob(b64);const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
     AL_URL=URL.createObjectURL(new Blob([u8],{type:mime}));const body=$('#alvBody');
     body.innerHTML=x.kind==='video'?`<video src="${AL_URL}" controls playsinline autoplay style="max-width:100%;max-height:100%"></video>`:`<img src="${AL_URL}" style="max-width:100%;max-height:100%;object-fit:contain">`;
-    const dl=$('#alDl');if(dl){dl.disabled=false;dl.onclick=()=>{const a=document.createElement('a');a.href=AL_URL;a.download=r.name||('album_'+x.date);document.body.appendChild(a);a.click();a.remove();};}}
+    const dl=$('#alDl');if(dl){dl.disabled=false;dl.onclick=()=>alSave(u8,mime,r.name||('album_'+x.date+(x.kind==='video'?'.mp4':'.jpg')),x.kind==='video',r.data);}}
   catch(e){const b=$('#alvBody');if(b)b.textContent='開けませんでした：'+e.message;}}
-function alClose(){const el=$('#alv');if(el){const v=el.querySelector('video');if(v)v.pause();el.remove();}if(AL_URL){URL.revokeObjectURL(AL_URL);AL_URL='';}}
+// スマホ（特にLINEの中）では a.download の保存が真っ暗になるので、共有メニューか「長押しで保存」の画面にする
+async function alSave(u8,mime,name,isVideo,dataUrl){
+  const mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(!mobile){const a=document.createElement('a');a.href=AL_URL;a.download=name;document.body.appendChild(a);a.click();a.remove();return;}
+  try{const f=new File([u8],name,{type:mime});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return;}}
+  catch(e){if(e&&e.name==='AbortError')return;}
+  const ov=document.createElement('div');ov.id='alSaveOv';ov.style.cssText='position:fixed;inset:0;z-index:10000;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)';
+  ov.innerHTML=`<div style="display:flex;gap:8px;align-items:center;padding:8px 12px;color:#fff"><b style="flex:1;min-width:0;font-size:14px">${isVideo?'動画は「…」や共有ボタンから保存してください':'写真を長押しして「“写真”に保存」（または「画像を保存」）を選んでください。指で広げると大きくなります'}</b><button class="btn" style="padding:4px 12px" onclick="document.getElementById('alSaveOv').remove()">戻る</button></div><div style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:center;justify-content:center;min-height:0">${isVideo?`<video src="${AL_URL}" controls playsinline style="max-width:100%;max-height:100%"></video>`:`<img src="${dataUrl}" style="max-width:100%;max-height:100%;object-fit:contain;-webkit-touch-callout:default;user-select:auto">`}</div>`;
+  document.body.appendChild(ov);}
+function alClose(){const so=$('#alSaveOv');if(so)so.remove();const el=$('#alv');if(el){const v=el.querySelector('video');if(v)v.pause();el.remove();}if(AL_URL){URL.revokeObjectURL(AL_URL);AL_URL='';}}
 async function alDel(id){if(!confirm('この写真・動画をアルバムから削除しますか？（ドライブのゴミ箱に移り、30日間は元に戻せます）'))return;try{await api('albumDelete',{id});}catch(e){alert(e.message);return;}AL.list=(AL.list||[]).filter(x=>x.id!==id);alClose();alPaint();}
 
 // ===== 書類発送履歴（事務・幹部だけ）：発送する直前に写真を撮って残す。レターパックの番号を写真から読み取り、追跡のリンクを付ける =====
