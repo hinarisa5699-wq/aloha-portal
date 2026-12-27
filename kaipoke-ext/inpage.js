@@ -24,7 +24,7 @@ async function kpTask(task){
   const exportCsv=async(page,checkAll)=>{ const doc=parse(page.html); const f=doc.forms['form']; if(!f) throw new Error('出力条件の画面が開けません'); if(checkAll) f.querySelectorAll('input[type=checkbox]').forEach(c=>c.checked=true); const fd=formData(f,{'form:_idcl':'form:export'}); const r=await fetch(new URL(f.getAttribute('action'),page.url).href,{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:fd.toString()}); return new TextDecoder('shift_jis').decode(await r.arrayBuffer()); };
   const parseCsv=text=>{ const rows=[]; let row=[],cell='',q=false; for(let i=0;i<text.length;i++){ const c=text[i]; if(q){ if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=c; } else if(c==='"') q=true; else if(c===','){row.push(cell);cell='';} else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n') i++; row.push(cell); rows.push(row); row=[]; cell=''; } else cell+=c; } if(cell||row.length){row.push(cell);rows.push(row);} return rows.filter(r=>r.some(x=>x!=='')); };
   const pick=(text,cols)=>{ const rows=parseCsv(text); if(!rows.length) return []; const h=rows[0].map(x=>x.replace(/^﻿/,'').trim()); return rows.slice(1).map(r=>{ const o={}; cols.forEach(c=>{ const i=h.indexOf(c); if(i>=0) o[c]=(r[i]||'').trim(); }); return o; }).filter(o=>o['利用者名']); };
-  const USER_COLS=['利用者名','利用者カナ','利用者生年月日','性別','都道府県','市区町村','町名以下','建物名','利用者状態'];
+  const USER_COLS=['利用者名','利用者カナ','利用者生年月日','性別','都道府県','市区町村','町名以下','建物名','利用者状態','電話番号','携帯電話番号','利用者電話番号','利用者携帯電話番号'];
   const HOKEN_COLS=['利用者名','利用者カナ','被保険者証認定区分','保険者名','要介護度','認定年月日','認定有効開始年月日','認定有効終了年月日','担当居宅支援事業所','担当ケアマネ','担当地域包括支援センター'];
   const TOP='/kaipokebiz/common/COM020101.do?fromBP=true';
   try{

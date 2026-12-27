@@ -1071,7 +1071,7 @@ function userDetail(u){
   <dt>生年月日</dt><dd>${u.birth?`${u.birth.replace(/-/g,'/')}（${ageOn(u.birth,TODAY)}歳）`:'—'}</dd><dt>性別</dt><dd>${esc(u.sex)||'—'}</dd>
   <dt>要介護度</dt><dd>${esc(u.kaigodo)||'—'} ${u.ninteiStatus==='申請中'?'<span class="tag amber">申請中</span>':''}</dd><dt>認定有効期限</dt><dd>${ex(u.ninteiEnd)}</dd>
   <dt>保険者</dt><dd>${esc(u.hokensha)||'—'}</dd><dt>医療保険</dt><dd>${esc(u.iryoType)||'—'}　${u.iryoEnd?'適用期間 '+ex(u.iryoEnd):''}</dd>
-  ${isMgr()||(!isOffice()&&u.address)?`<dt>住所</dt><dd>${u.address?`${esc(u.address)}　<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(u.address)}" target="_blank" rel="noopener">地図</a>`:'—'}</dd>`:''}<dt>担当ケアマネ</dt><dd>${esc(u.careMgr)||'—'}　<span class="note">${esc(u.kyotaku)}</span></dd><dt>地域包括</dt><dd>${esc(u.houkatsu)||'—'}</dd>
+  ${isMgr()||(!isOffice()&&u.address)?`<dt>住所</dt><dd>${u.address?`${esc(u.address)}　<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(u.address)}" target="_blank" rel="noopener">地図</a>`:'—'}</dd>`:''}${u.tel?`<dt>電話</dt><dd>${u.tel.split(' / ').map(t=>`<a href="tel:${esc(t.replace(/[^0-9+]/g,''))}">${esc(t)}</a>`).join('　')}</dd>`:''}<dt>担当ケアマネ</dt><dd>${esc(u.careMgr)||'—'}　<span class="note">${esc(u.kyotaku)}</span></dd><dt>地域包括</dt><dd>${esc(u.houkatsu)||'—'}</dd>
   <dt>関係事業所</dt><dd>${GB.offices.length?GB.offices.map(o=>`<div>${esc(o.office)} <span class="note">${o.services.map(esc).join('・')}</span></div>`).join(''):'<span class="note">—（ケアマネの利用票から取り込み）</span>'}</dd>
   <dt>障害 負担上限</dt><dd>${u.jogen!=null?u.jogen.toLocaleString()+'円':'—'}</dd>
   <dt>関わる職員</dt><dd>${staffSeen.map(s=>`<span class="tag">${esc(s)}</span>`).join('')||'<span class="note">予定データなし</span>'}</dd>${manInfoRows(u)}</dl>${manInfoForm(u)}</div>
@@ -3336,6 +3336,7 @@ function applyKaipoke(R){
       const key=normName(u['利用者カナ']||name)+'|'+birth;
       let f=fresh.get(key);if(!f){f={key,name,kana:u['利用者カナ']||'',birth,sex:u['性別']||'',address:addrOf(u),depts:new Set(),kubun:{},hoken:[]};fresh.set(key,f);}
       if(!f.address)f.address=addrOf(u);
+      {const t=[u['携帯電話番号']||u['利用者携帯電話番号'],u['電話番号']||u['利用者電話番号']].map(v=>String(v||'').trim()).filter(v=>v&&v!=='-');if(t.length&&!f.tel)f.tel=[...new Set(t)].join(' / ');} // 本人の電話（携帯・固定）2026/12/27
       if(/利用中|一時停止/.test(u['利用者状態']||'')){
         f.depts.add(dept);
         let kb=o.kubun?[o.kubun]:dept==='ナース'?[...(nurseKubun.get(normName(name))||[])]:[];
@@ -3353,7 +3354,7 @@ function applyKaipoke(R){
     let u=all.get(f.key)||byNB.get(normName(f.name)+'|'+f.birth);
     if(!u&&stopped[f.key]&&f.depts.size){u=stopped[f.key];delete stopped[f.key];u.kubunBy=u.kubunBy||{};u.depts=(u.depts||[]).filter(d=>!synced.has(d));all.set(u.key,u);back++;}
     if(!u){if(!f.depts.size)continue;u={key:f.key,name:f.name,kana:f.kana,birth:f.birth,sex:f.sex,depts:[],kubun:[],kubunBy:{},using:true,ninteiStatus:'',hokensha:'',kaigodo:'',ninteiEnd:'',careMgr:'',kyotaku:'',houkatsu:'',iryoType:'',iryoEnd:'',jogen:null};all.set(u.key,u);added++;addedNames.push(f.name);}
-    u.name=f.name;if(f.kana)u.kana=f.kana;if(f.birth)u.birth=f.birth;if(f.sex)u.sex=f.sex;if(f.address)u.address=f.address;
+    u.name=f.name;if(f.kana)u.kana=f.kana;if(f.birth)u.birth=f.birth;if(f.sex)u.sex=f.sex;if(f.address)u.address=f.address;if(f.tel)u.tel=f.tel;
     for(const d of f.depts){if(!u.depts.includes(d))u.depts.push(d);u.kubunBy[d]=f.kubun[d]||[];}
     const h=f.hoken.sort((a,b)=>(toISODate(b['認定有効終了年月日'])||'').localeCompare(toISODate(a['認定有効終了年月日'])||''))[0];
     if(h){const v=x=>x&&x!=='-'?x:'';u.ninteiStatus=v(h['被保険者証認定区分'])||u.ninteiStatus;u.hokensha=v(h['保険者名'])||u.hokensha;u.kaigodo=v(h['要介護度'])||u.kaigodo;
