@@ -3248,6 +3248,8 @@ function kpCard(){
   if(!KP_SEL){let v=null;try{v=JSON.parse(localStorage.getItem('kp_depts')||'null');}catch(e){} KP_SEL=new Set(Array.isArray(v)&&v.length?v:KP_DEPTS);}
   const im=S.meta.imports||{};const k=im.kaipoke;
   const ext=kpExtId();
+  // スマホ・タブレットでは「カイポケから更新」の枠を出さない（PCのChromeの拡張機能でしか動かないため）2026/12/31「スマホでは更新するってボタン出さないで」
+  if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))) return staleBanner()+(k?`<p class="note" style="margin-top:6px">前回のカイポケからの更新：${new Date(k.at).toLocaleString('ja-JP')}（${esc(k.by||'')}）。更新はパソコンで行います。</p>`:'');
   return staleBanner()+`<div class="card"><h2>カイポケから更新</h2>
   <p class="note">選んだ部署の利用者（新規・利用中・利用停止）と、訪問介護のシフト・訪問看護のスケジュール（今月・来月）をカイポケから読み、ポータルを最新にします。利用停止になった方は一覧から外れます（写真や記録は消えません。利用再開すれば戻ります）。</p>
   <div class="row" style="margin:8px 0">${KP_DEPTS.map(d=>`<label style="margin-right:14px;white-space:nowrap"><input type="checkbox" id="kp_${d}" ${KP_SEL.has(d)?'checked':''} onchange="kpToggle('${d}',this.checked)"> ${esc(d)} <span class="note">${esc(KP_LABEL[d])}</span></label>`).join('')}</div>
