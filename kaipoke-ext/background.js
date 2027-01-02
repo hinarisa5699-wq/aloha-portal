@@ -173,7 +173,7 @@ async function checkReq(){
   if(REQ_BUSY) return;
   const v=await chrome.storage.local.get(['kpHost','kpReqRun']); if(!v.kpHost) return;
   if(v.kpReqRun&&Date.now()-v.kpReqRun.at<25*60000) return;   // いま動いている（作業の途中で拡張機能が眠って起きたときに二重に始めない）
-  let q; try{ q=await gas('kpReqPoll'); }catch(e){ return; } if(!q||q.state!=='waiting') return;
+  let q; try{ q=await gas('kpReqPoll',{host:1}); }catch(e){ return; } if(!q||q.state!=='waiting') return;
   let c; try{ c=await gas('kpReqClaim',{id:q.id,dev:await devId()}); }catch(e){ return; } if(!c||!c.ok) return;
   REQ_BUSY=true; await chrome.storage.local.set({kpReqRun:{id:q.id,at:Date.now()}});
   let ok=false,msg='',tab=null;
