@@ -3285,7 +3285,7 @@ const KP_AUTO=/[?&]auto=kp(&|$)/.test(location.search);
 if(KP_AUTO){let n=0;const t=setInterval(async()=>{n++;
   if(n>120){clearInterval(t);document.title='KP_ERR ポータルの読み込みが終わりませんでした（ログインしているか確認してください）';return;}
   if(!(typeof ME!=='undefined'&&ME&&S&&S.users&&S.users.length))return;clearInterval(t);
-  try{if(!kpExtId())throw new Error('拡張機能「アロハ業務ポータル カイポケ更新」が見つかりません');if(!KP_SEL){let v=null;try{v=JSON.parse(localStorage.getItem('kp_depts')||'null');}catch(e){}KP_SEL=new Set(Array.isArray(v)&&v.length?v:KP_DEPTS);}if(!KP_DEPTS.some(d=>KP_SEL.has(d)))throw new Error('部署が選ばれていません');
+  try{if(!kpExtId())throw new Error('拡張機能「アロハ業務ポータル カイポケ更新」が見つかりません');KP_SEL=new Set(KP_DEPTS); // 裏で自動で更新するときは、画面のチェックにかかわらず全部署を更新する（チェックがヘルパーだけのPCで、訪看予定が古いままになっていた）2027/01/02
     if(!$('#kpLog')){const d=document.createElement('div');d.id='kpLog';d.style.display='none';document.body.appendChild(d);}
     await kpSync();const L=(($('#kpLog')||{}).textContent||'').trim().split('\n');const last=L.slice(-2).join(' ');
     document.title=(/止まりました/.test(L.join(' '))?'KP_ERR ':'KP_DONE ')+last.slice(0,300);
