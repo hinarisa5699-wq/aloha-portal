@@ -1347,7 +1347,7 @@ function vTline(){
   const staff=(S.staffList||[]).filter(x=>x.active!==false&&(!x.retireDate||x.retireDate>=date)).filter(x=>!isPseudoStaff(x.name)&&x.id!=='demo'&&!/アロハ\s*花子/.test(x.name||''));
   // ヘルパーの欄には、アロハハウスのメンバー（部署にアロハハウスがある人）は出さない 2027/01/02「ヘルパーはハウスメンバー表示しない」
   const inDept=(x,d)=>(x.depts||[]).includes(d)&&!(d==='ヘルパー'&&(x.depts||[]).includes('アロハハウス'));
-  const deptOf=x=>TL_DEPTS.find(d=>d!=='全事業所'&&inDept(x,d));
+  const deptOf=x=>(x.depts||[]).find(d=>d!=='全事業所'&&TL_DEPTS.includes(d)&&inDept(x,d));
   const list=staff.filter(x=>dept==='全事業所'?!!deptOf(x):inDept(x,dept));
   let lo=7*60,hi=19*60;
   const rows=list.map(x=>{ const w=workHours(x.name,date); const vs=busyOf2(x.name,date).filter(v=>!isOffSvc(v)&&v.src!=='他社');
