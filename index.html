@@ -1343,10 +1343,10 @@ const tlm=t=>t&&/^\d{1,2}:\d{2}/.test(t)?toMin(t):null;
 // シフト自動作成くんの勤務（デイは こちらを見る 2027/01/02）。合言葉はアロハハウスアプリのリンク設定（?s=）から取り出し、保存サーバー経由で読む
 const TL_SHIFT={},TL_SHIFT_ING={};
 function houseKt(){try{const m=String(S.settings.houseBase||'').match(/[?&#]s=([^&#]+)/);if(!m)return '';const o=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));return o&&o.t||'';}catch(e){return '';}}
-function tlShift(ym){if(TL_SHIFT[ym]||TL_SHIFT_ING[ym])return TL_SHIFT[ym]||null;const kt=houseKt();if(!kt){TL_SHIFT[ym]={err:'アロハハウスアプリのリンク設定がないので、シフト自動作成くんを読めません'};return TL_SHIFT[ym];}
-  TL_SHIFT_ING[ym]=true;api('shiftDay',{ym,kt},true).then(j=>{TL_SHIFT[ym]=j;}).catch(e=>{TL_SHIFT[ym]={err:e.message};}).finally(()=>{TL_SHIFT_ING[ym]=false;if(TAB==='tline')render();});return null;}
+function tlShift(ym){if(TL_SHIFT[ym]&&TL_SHIFT[ym].err&&TL_SHIFT[ym].at&&Date.now()-TL_SHIFT[ym].at>60000)delete TL_SHIFT[ym];if(TL_SHIFT[ym]||TL_SHIFT_ING[ym])return TL_SHIFT[ym]||null;const kt=houseKt();if(!kt){TL_SHIFT[ym]={err:'アロハハウスアプリのリンク設定がないので、シフト自動作成くんを読めません'};return TL_SHIFT[ym];}
+  TL_SHIFT_ING[ym]=true;api('shiftDay',{ym,kt},true).then(j=>{TL_SHIFT[ym]=j;}).catch(e=>{TL_SHIFT[ym]={err:e.message,at:Date.now()};}).finally(()=>{TL_SHIFT_ING[ym]=false;if(TAB==='tline')render();});return null;}
 // その日のシフト（1人分）を帯にする：勤務の名前の最後の時刻を優先、兼務は休憩で分ける、調理は別
-function tlShiftOf(sd,name,date){if(!sd||!sd.staff)return null;const st=sd.staff.find(x=>normName(x.name)===normName(name));if(!st)return null;const sh=((sd.days||{})[date]||[]).filter(x=>String(x.staff_id)===String(st.id));if(!sh.length)return null;
+function tlShiftOf(sd,name,date){if(!sd||!sd.staff)return null;const st=sd.staff.find(x=>normName(String(x.name).replace(/[（(].*?[）)]/g,''))===normName(name)); /* 「藤田 郁恵（ステーション）」のような名前もそろえる */if(!st)return null;const sh=((sd.days||{})[date]||[]).filter(x=>String(x.staff_id)===String(st.id));if(!sh.length)return null;
   const out={bands:[],brk:[],off:'',label:[],cook:false};
   for(const x of sh){if(x.off){out.off=x.off;continue;}const lab=String(x.label||'');const lt=lab.match(/(\d{1,2}:\d{2})\s*[-〜~～]\s*(\d{1,2}:\d{2})\s*$/);const a=tlm(lt?lt[1]:x.start),b=tlm(lt?lt[2]:x.end);if(x.group==='cooking')out.cook=true;
     const nm=lab.replace(/^[(（]\d+[)）]\s*/,'').replace(/\s*\d{1,2}(:\d{2})?\s*[-〜~～]\s*\d{1,2}(:\d{2})?\s*$/,'').trim()||lab;out.label.push(nm);
@@ -1361,7 +1361,7 @@ function vTline(){
   const dept=STATE.tlDept||'全事業所', date=STATE.date;
   const dd=new Date(date+'T00:00'), wd='日月火水木金土'[dd.getDay()];
   const drv=S.settings.taxiDriver||'内田 伸也';
-  const staff=(S.staffList||[]).filter(x=>x.active!==false&&(!x.retireDate||x.retireDate>=date)).filter(x=>!isPseudoStaff(x.name)&&x.id!=='demo'&&!/アロハ\s*花子/.test(x.name||''));
+  const staff=(S.staffList||[]).filter(x=>x.active!==false&&(!x.retireDate||x.retireDate>=date)).filter(x=>!isPseudoStaff(x.name)&&x.id!=='demo'&&!/アロハ\s*花子/.test(x.name||'')&&normName(x.name)!=='前垣茜'); /* 前垣茜さんの予定は時間軸に出さない（アロハハウスアプリと同じ） */
   // ヘルパーの欄には、アロハハウスのメンバー（部署にアロハハウスがある人）は出さない 2027/01/02「ヘルパーはハウスメンバー表示しない」
   const inDept=(x,d)=>(x.depts||[]).includes(d)&&!(d==='ヘルパー'&&(x.depts||[]).includes('アロハハウス'));
   const deptOf=x=>(x.depts||[]).find(d=>d!=='全事業所'&&TL_DEPTS.includes(d)&&inDept(x,d));
