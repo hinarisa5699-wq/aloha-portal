@@ -1335,7 +1335,7 @@ function vTline(){
   const dept=STATE.tlDept||'全事業所', date=STATE.date;
   const dd=new Date(date+'T00:00'), wd='日月火水木金土'[dd.getDay()];
   const drv=S.settings.taxiDriver||'内田 伸也';
-  const staff=(S.staffList||[]).filter(x=>x.active!==false&&(!x.retireDate||x.retireDate>=date)).filter(x=>!isPseudoStaff(x.name));
+  const staff=(S.staffList||[]).filter(x=>x.active!==false&&(!x.retireDate||x.retireDate>=date)).filter(x=>!isPseudoStaff(x.name)&&x.id!=='demo'&&!/アロハ\s*花子/.test(x.name||''));
   const deptOf=x=>(x.depts||[]).find(d=>TL_DEPTS.includes(d));
   const list=staff.filter(x=>dept==='全事業所'?!!deptOf(x):(x.depts||[]).includes(dept));
   let lo=7*60,hi=19*60;
