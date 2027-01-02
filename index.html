@@ -107,6 +107,8 @@ input,select,textarea{font-family:inherit;font-size:14px;padding:7px 9px;border:
 .zoom{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:20}
 .zoom img{max-width:95vw;max-height:92vh}
 .hide{display:none}
+.printonly{display:none}
+@media print{.printonly{display:block}body.ptl{font-size:10pt}body.ptl .tlxcard{padding:0}body.ptl .tlx{height:22px;-webkit-print-color-adjust:exact;print-color-adjust:exact}body.ptl .tlx .v,body.ptl .tlx .bk,body.ptl .tlx .wk,body.ptl .tlx .offl{-webkit-print-color-adjust:exact;print-color-adjust:exact}body.ptl .tlx .v{line-height:16px;font-size:9px}body.ptl tr{break-inside:avoid}body.ptl{page:tlp}@page tlp{size:A4 landscape;margin:8mm}}
 @media print{header,nav,.noprint{display:none!important}.card{border:0}th{position:static}}
 #cardPrint{display:none}
 @page tate{size:100mm 148mm;margin:0}
@@ -1332,6 +1334,7 @@ const TL_DEPTS=['全事業所','デイ','ヘルパー','ナース','ケアマネ
 const TAXI_DAYS=[1,3,5]; // 介護タクシーの営業日（月・水・金）。ほかの曜日は休業 2027/01/02
 const taxiOpen=date=>TAXI_DAYS.includes(new Date(date+'T00:00').getDay())&&!jpHoliday(date);
 // 帯を押したら小窓で全部見せる（字が切れて見えない利用者名など）2027/01/02
+function tlxPrint(){const p=document.getElementById('tlxPop');if(p)p.style.display='none';document.body.classList.add('ptl');setTimeout(()=>{print();setTimeout(()=>document.body.classList.remove('ptl'),500);},50);}
 function tlxPop(ev,el){ev.stopPropagation();let p=document.getElementById('tlxPop');if(!p){p=document.createElement('div');p.id='tlxPop';document.body.appendChild(p);document.addEventListener('click',()=>{const q=document.getElementById('tlxPop');if(q)q.style.display='none';});}
   p.innerHTML=esc(el.dataset.pop||'').split('\n').filter(Boolean).map((l,i)=>i===0?`<b>${l}</b>`:l).join('<br>')+'<div style="text-align:right;margin-top:6px"><span class="note">画面を押すと閉じます</span></div>';
   p.style.cssText='position:fixed;z-index:9999;background:#fff;border:1px solid #94a3b8;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:10px 14px;font-size:15px;line-height:1.6;max-width:min(320px,90vw);display:block';
@@ -1342,8 +1345,10 @@ function vTline(){
   const dd=new Date(date+'T00:00'), wd='日月火水木金土'[dd.getDay()];
   const drv=S.settings.taxiDriver||'内田 伸也';
   const staff=(S.staffList||[]).filter(x=>x.active!==false&&(!x.retireDate||x.retireDate>=date)).filter(x=>!isPseudoStaff(x.name)&&x.id!=='demo'&&!/アロハ\s*花子/.test(x.name||''));
-  const deptOf=x=>(x.depts||[]).find(d=>TL_DEPTS.includes(d));
-  const list=staff.filter(x=>dept==='全事業所'?!!deptOf(x):(x.depts||[]).includes(dept));
+  // ヘルパーの欄には、アロハハウスのメンバー（部署にアロハハウスがある人）は出さない 2027/01/02「ヘルパーはハウスメンバー表示しない」
+  const inDept=(x,d)=>(x.depts||[]).includes(d)&&!(d==='ヘルパー'&&(x.depts||[]).includes('アロハハウス'));
+  const deptOf=x=>TL_DEPTS.find(d=>d!=='全事業所'&&inDept(x,d));
+  const list=staff.filter(x=>dept==='全事業所'?!!deptOf(x):inDept(x,dept));
   let lo=7*60,hi=19*60;
   const rows=list.map(x=>{ const w=workHours(x.name,date); const vs=busyOf2(x.name,date).filter(v=>!isOffSvc(v)&&v.src!=='他社');
     const uniq=[];for(const v of vs){const a=tlm(v.start),b=tlm(v.end);if(a==null||b==null||b<=a)continue;if(uniq.some(u=>normName(u.user)===normName(v.user)&&u.a<b&&a<u.b))continue;uniq.push({a,b,v});}
@@ -1366,12 +1371,12 @@ function vTline(){
     const open=taxiOpen(date);
     body+=`<tr><td colspan="2" style="background:var(--accent-soft);font-weight:700">介護タクシー</td></tr><tr><td><b>介護タクシー</b><br><span class="note">${open?esc(drv):'休業（営業は月・水・金）'}</span></td><td>${open?`<div class="tlx">${grid}${tv.map(u=>`<div class="v tx" style="${P(Math.max(u.a,lo),Math.min(u.b,hi))}" onclick="tlxPop(event,this)" data-pop="${esc(`介護タクシー\n${u.v.start}〜${u.v.end}\n${u.v.user?u.v.user+' 様':''}\n${u.v.service||''}${u.v.note?'\n'+u.v.note:''}`)}" title="${esc(`${u.v.start}〜${u.v.end} ${u.v.user||''}`)}">${esc(String(u.v.user||'').split(/[\s　]/)[0])}</div>`).join('')}${tv.length?'':'<div class="offl" style="background:none">予約なし</div>'}</div>`:`<div class="tlx">${grid}<div class="offl">休業</div></div>`}</td></tr>`; }
   const mv=n=>{const x=new Date(date+'T00:00');x.setDate(x.getDate()+n);return iso(x);};
-  return kpReqCard()+`<div class="card"><div class="row"><h2 style="margin:0">時間軸</h2>
+  return `<div class="noprint">${kpReqCard()}</div><h2 class="printonly" style="margin:0 0 4px">時間軸　${date.replace(/-/g,"/")}（${wd}）　${esc(dept)}</h2><div class="card noprint"><div class="row"><h2 style="margin:0">時間軸</h2>
     <button class="btn sub" style="padding:4px 10px" onclick="STATE.date='${mv(-1)}';render()">◀</button><input type="date" value="${date}" onchange="STATE.date=this.value;render()"><span>（${wd}）</span><button class="btn sub" style="padding:4px 10px" onclick="STATE.date='${mv(1)}';render()">▶</button>
-    <button class="btn sub" style="padding:4px 10px" onclick="STATE.date=TODAY_ISO;render()">今日</button></div>
+    <button class="btn sub" style="padding:4px 10px" onclick="STATE.date=TODAY_ISO;render()">今日</button><button class="btn" style="padding:4px 14px" onclick="tlxPrint()">🖨 印刷</button></div>
     <div class="row" style="margin-top:8px">${TL_DEPTS.map(d=>`<button class="btn ${d===dept?'':'sub'}" style="padding:5px 14px" onclick="STATE.tlDept='${d}';render()">${d}</button>`).join('')}</div>
     <p class="note" style="margin-top:6px"><span style="color:#2e9d5b">■</span>訪問介護　<span style="color:#7b57c2">■</span>訪問看護　<span style="color:#0e7490">■</span>介護タクシー　<span style="color:#e6c04a">■</span>休憩　うす緑＝勤務時間（KOTの勤務予定。空欄の日は${esc(S.settings.workStart||'08:30')}〜${esc(S.settings.workEnd||'17:30')}の仮）。訪問はカイポケから更新した予定です。</p></div>
-  <div class="card"><table style="width:100%"><tr><th style="width:130px">職員</th><th><div style="position:relative;height:16px">${hours.map(h=>`<span class="note" style="position:absolute;left:${((h*60-lo)/span*100).toFixed(2)}%">${h}時</span>`).join('')}</div></th></tr>${body||'<tr><td colspan="2" class="note">この部署の職員がいません</td></tr>'}</table></div>`;
+  <p class="printonly note" style="margin:0 0 4px">緑＝訪問介護　紫＝訪問看護　青緑＝介護タクシー　黄＝休憩　うす緑＝勤務時間</p><div class="card tlxcard"><table style="width:100%"><tr><th style="width:130px">職員</th><th><div style="position:relative;height:16px">${hours.map(h=>`<span class="note" style="position:absolute;left:${((h*60-lo)/span*100).toFixed(2)}%">${h}時</span>`).join('')}</div></th></tr>${body||'<tr><td colspan="2" class="note">この部署の職員がいません</td></tr>'}</table></div>`;
 }
 // ===== 介護タクシー（幹部・管理者） =====
 const isTaxi=v=>/タクシー/.test(v.service||'');
