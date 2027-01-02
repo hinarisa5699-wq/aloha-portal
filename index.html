@@ -798,6 +798,7 @@ function render(){
   $('#main').innerHTML=demoBar()+f();
   if(TAB==='camera') bindCamera();
   if(TAB==='bday') bindCardEdit();
+  try{kpHostLoop();}catch(e){}
   if(TAB==='import') bindImport();
   if(TAB==='hassou') hsLoad();
   if(TAB==='kyuyo') kyLoad();
@@ -3276,6 +3277,21 @@ function kpReqPaint(){const x=kpqText(KPQ);const el=$('#kpqSt');if(el)el.textCon
 async function kpReqLoad(){try{KPQ=await api('kpRequestStatus',{},true);}catch(e){}}
 async function kpReq(){const b=$('#kpqBtn');if(b)b.disabled=true;try{KPQ=await api('kpRequest',{},true);kpReqPaint();}catch(e){alert('お願いできませんでした：'+e.message);if(b)b.disabled=false;}}
 function kpReqWatch(){if(KPQ_T)return;KPQ_T=setInterval(async()=>{if(!$('#kpqSt')){clearInterval(KPQ_T);KPQ_T=0;return;}const was=KPQ&&KPQ.state;await kpReqLoad();kpReqPaint();},20000);}
+// 拡張機能を入れ替えなくても動くように：前垣がパソコンでポータルを開いているあいだは、この画面が1分ごとにお願いを見に行き、あればこの画面で更新する 2027/01/02
+let KPQ_HOST_T=0,KPQ_HOST_BUSY=false;
+function kpHostLoop(){if(KPQ_HOST_T||KP_AUTO||!ME||!normName(ME.name).includes(normName('前垣茜')))return;if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent))return;
+  KPQ_HOST_T=setInterval(kpHostTick,60000);setTimeout(kpHostTick,5000);}
+async function kpHostTick(){if(KPQ_HOST_BUSY||!kpExtId()||!window.chrome||!chrome.runtime||!chrome.runtime.connect)return;
+  const call=async(action,p)=>{const r=await fetch(API(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({action},p||{}))});const j=JSON.parse(await r.text());if(!j.ok)throw new Error(j.error||'エラー');return j.data;};
+  let q;try{q=await call('kpReqPoll');}catch(e){return;}if(!q||q.state!=='waiting')return;
+  let c;try{c=await call('kpReqClaim',{id:q.id,dev:'portal-tab'});}catch(e){return;}if(!c||!c.ok)return;
+  KPQ_HOST_BUSY=true;let ok=false,msg='';const prevSel=KP_SEL;
+  try{if(!$('#kpLog')){const d=document.createElement('div');d.id='kpLog';d.style.display='none';document.body.appendChild(d);}
+    KP_SEL=new Set(KP_DEPTS);await kpWaitHouse();const el=$('#kpLog');if(el)el.textContent='';
+    await kpSync();const L=(($('#kpLog')||{}).textContent||'').trim().split('\n');msg=L.slice(-2).join(' ');ok=!/止まりました/.test(L.join(' '));}
+  catch(e){msg=e.message;}finally{KP_SEL=prevSel;}
+  try{await call('kpReqFinish',{id:q.id,ok,msg:String(msg).slice(0,300)});}catch(e){}
+  KPQ_HOST_BUSY=false;}
 // 前垣がこのパソコンでポータルを開いたら、このパソコンの拡張機能に「お願いを受けるパソコン」だと知らせる
 let KP_HOST_SENT=false;
 function kpHostSync(){if(KP_HOST_SENT||!ME||!normName(ME.name).includes(normName('前垣茜')))return;const id=kpExtId();if(!id||!window.chrome||!chrome.runtime||!chrome.runtime.sendMessage)return;KP_HOST_SENT=true;
