@@ -1360,7 +1360,7 @@ function vTline(){
     const open=taxiOpen(date);
     body+=`<tr><td colspan="2" style="background:var(--accent-soft);font-weight:700">介護タクシー</td></tr><tr><td><b>介護タクシー</b><br><span class="note">${open?esc(drv):'休業（営業は月・水・金）'}</span></td><td>${open?`<div class="tlx">${grid}${tv.map(u=>`<div class="v tx" style="${P(Math.max(u.a,lo),Math.min(u.b,hi))}" title="${esc(`${u.v.start}〜${u.v.end} ${u.v.user||''}`)}">${esc(String(u.v.user||'').split(/[\s　]/)[0])}</div>`).join('')}${tv.length?'':'<div class="offl" style="background:none">予約なし</div>'}</div>`:`<div class="tlx">${grid}<div class="offl">休業</div></div>`}</td></tr>`; }
   const mv=n=>{const x=new Date(date+'T00:00');x.setDate(x.getDate()+n);return iso(x);};
-  return `<div class="card"><div class="row"><h2 style="margin:0">時間軸</h2>
+  return kpReqCard()+`<div class="card"><div class="row"><h2 style="margin:0">時間軸</h2>
     <button class="btn sub" style="padding:4px 10px" onclick="STATE.date='${mv(-1)}';render()">◀</button><input type="date" value="${date}" onchange="STATE.date=this.value;render()"><span>（${wd}）</span><button class="btn sub" style="padding:4px 10px" onclick="STATE.date='${mv(1)}';render()">▶</button>
     <button class="btn sub" style="padding:4px 10px" onclick="STATE.date=TODAY_ISO;render()">今日</button></div>
     <div class="row" style="margin-top:8px">${TL_DEPTS.map(d=>`<button class="btn ${d===dept?'':'sub'}" style="padding:5px 14px" onclick="STATE.tlDept='${d}';render()">${d}</button>`).join('')}</div>
