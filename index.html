@@ -786,6 +786,7 @@ function tabsBase(){
   if(isExec()) return ['home','talk','lw','line','users','limit','shiji','req','sched','tline','free','taxi','bday','camera','notice','diary','docs','staff','import'];
   if(isMgr()) return ['home','talk','lw','line','users','limit','shiji','req','sched','tline','free','taxi','bday','camera','notice','diary','docs','staff','import'];
   if(isOffice()) return ['home','talk','lw','line','users','limit','shiji','req','sched','tline','bday','camera','notice','diary','docs','import'];
+  if(typeof isHanako==='function'&&isHanako()) return ['home','talk','lw','line','sched','tline','users','camera','bday','docs']; // アロハ花子のアカウントも時間軸と「更新をお願いする」を使える 2027/01/02
   if(dayOnly()) return ['home','talk','lw','line','users','docs'];
   return ['home','talk','lw','line','sched','users','camera','bday','docs'];
 }
@@ -3319,7 +3320,8 @@ function kpqText(q){if(!q)return {t:'',busy:false};const hm=x=>x?new Date(x).toL
   if(q.state==='running')return {busy:true,t:`${hm(q.startAt)}から前垣のパソコンで更新中です（10分ほどかかります）。`};
   if(q.state==='done')return {busy:false,t:`${hm(q.doneAt)}に更新が終わりました（${q.by||''}さんのお願い）。画面を開き直すと新しい内容になります。`};
   return {busy:false,t:`更新が止まりました${q.doneAt?'（'+hm(q.doneAt)+'）':''}：${q.msg||''}`};}
-function kpReqCard(){if(!isOffice())return '';if(!KPQ_LOADED){KPQ_LOADED=true;kpReqLoad().then(kpReqPaint);}kpReqWatch();const x=kpqText(KPQ);
+const isHanako=()=>ME&&normName(ME.name)==='アロハ花子';
+function kpReqCard(){if(!isOffice()&&!isHanako())return '';if(!KPQ_LOADED){KPQ_LOADED=true;kpReqLoad().then(kpReqPaint);}kpReqWatch();const x=kpqText(KPQ);
   return `<div class="card"><h2>カイポケからの更新をお願いする</h2><p class="note">このボタンを押すと、前垣のパソコンでカイポケからの更新（利用者・訪介シフト・訪看予定・デイ予定と、アロハハウスアプリの予定）が始まります。スマホからも押せます。終わるまで10分ほどかかります。</p>
   <div class="row"><button class="btn" id="kpqBtn" onclick="kpReq()" ${x.busy?'disabled':''}>更新をお願いする</button></div><div id="kpqSt" class="note" style="margin-top:6px">${esc(x.t)}</div></div>`;}
 function kpReqPaint(){const x=kpqText(KPQ);const el=$('#kpqSt');if(el)el.textContent=x.t;const b=$('#kpqBtn');if(b)b.disabled=x.busy;}
