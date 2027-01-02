@@ -3281,7 +3281,8 @@ function kpReqWatch(){if(KPQ_T)return;KPQ_T=setInterval(async()=>{if(!$('#kpqSt'
 let KPQ_HOST_T=0,KPQ_HOST_BUSY=false;
 function kpHostLoop(){if(KPQ_HOST_T||KP_AUTO||!ME||!normName(ME.name).includes(normName('前垣茜')))return;if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent))return;
   KPQ_HOST_T=setInterval(kpHostTick,60000);setTimeout(kpHostTick,5000);}
-async function kpHostTick(){if(KPQ_HOST_BUSY||!kpExtId()||!window.chrome||!chrome.runtime||!chrome.runtime.connect)return;
+async function kpHostTick(){if(!KPQ_HOST_BUSY&&new Date().toDateString()!==TODAY.toDateString()){location.reload();return;} // 日付が変わったら開き直す（今月・来月を正しく読むため）
+  if(KPQ_HOST_BUSY||!kpExtId()||!window.chrome||!chrome.runtime||!chrome.runtime.connect)return;
   const call=async(action,p)=>{const r=await fetch(API(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({action},p||{}))});const j=JSON.parse(await r.text());if(!j.ok)throw new Error(j.error||'エラー');return j.data;};
   let q;try{q=await call('kpReqPoll');}catch(e){return;}if(!q||q.state!=='waiting')return;
   let c;try{c=await call('kpReqClaim',{id:q.id,dev:'portal-tab'});}catch(e){return;}if(!c||!c.ok)return;
