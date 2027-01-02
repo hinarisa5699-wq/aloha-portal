@@ -1340,6 +1340,23 @@ function tlxPop(ev,el){ev.stopPropagation();let p=document.getElementById('tlxPo
   p.style.cssText='position:fixed;z-index:9999;background:#fff;border:1px solid #94a3b8;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:10px 14px;font-size:15px;line-height:1.6;max-width:min(320px,90vw);display:block';
   const r=el.getBoundingClientRect();const w=Math.min(320,innerWidth*0.9);let x=Math.min(Math.max(8,r.left),innerWidth-w-8);let y=r.bottom+6;if(y+140>innerHeight)y=Math.max(8,r.top-150);p.style.left=x+'px';p.style.top=y+'px';}
 const tlm=t=>t&&/^\d{1,2}:\d{2}/.test(t)?toMin(t):null;
+// シフト自動作成くんの勤務（デイは こちらを見る 2027/01/02）。合言葉はアロハハウスアプリのリンク設定（?s=）から取り出し、保存サーバー経由で読む
+const TL_SHIFT={},TL_SHIFT_ING={};
+function houseKt(){try{const m=String(S.settings.houseBase||'').match(/[?&#]s=([^&#]+)/);if(!m)return '';const o=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));return o&&o.t||'';}catch(e){return '';}}
+function tlShift(ym){if(TL_SHIFT[ym]||TL_SHIFT_ING[ym])return TL_SHIFT[ym]||null;const kt=houseKt();if(!kt){TL_SHIFT[ym]={err:'アロハハウスアプリのリンク設定がないので、シフト自動作成くんを読めません'};return TL_SHIFT[ym];}
+  TL_SHIFT_ING[ym]=true;api('shiftDay',{ym,kt},true).then(j=>{TL_SHIFT[ym]=j;}).catch(e=>{TL_SHIFT[ym]={err:e.message};}).finally(()=>{TL_SHIFT_ING[ym]=false;if(TAB==='tline')render();});return null;}
+// その日のシフト（1人分）を帯にする：勤務の名前の最後の時刻を優先、兼務は休憩で分ける、調理は別
+function tlShiftOf(sd,name,date){if(!sd||!sd.staff)return null;const st=sd.staff.find(x=>normName(x.name)===normName(name));if(!st)return null;const sh=((sd.days||{})[date]||[]).filter(x=>String(x.staff_id)===String(st.id));if(!sh.length)return null;
+  const out={bands:[],brk:[],off:'',label:[],cook:false};
+  for(const x of sh){if(x.off){out.off=x.off;continue;}const lab=String(x.label||'');const lt=lab.match(/(\d{1,2}:\d{2})\s*[-〜~～]\s*(\d{1,2}:\d{2})\s*$/);const a=tlm(lt?lt[1]:x.start),b=tlm(lt?lt[2]:x.end);if(x.group==='cooking')out.cook=true;
+    const nm=lab.replace(/^[(（]\d+[)）]\s*/,'').replace(/\s*\d{1,2}(:\d{2})?\s*[-〜~～]\s*\d{1,2}(:\d{2})?\s*$/,'').trim()||lab;out.label.push(nm);
+    if(a!=null&&b!=null&&b>a){const kb=tlm(x.break_start)!=null?tlm(x.break_start):12*60+30;
+      if(/兼務\(デイ→訪問\)/.test(lab)){out.bands.push({a,b:kb,t:'デイ'});out.bands.push({a:kb+60,b,t:'訪問'});}
+      else if(/兼務\(訪問→デイ\)/.test(lab)){out.bands.push({a,b:kb,t:'訪問'});out.bands.push({a:kb+60,b,t:'デイ'});}
+      else out.bands.push({a,b,t:nm});}
+    if(tlm(x.break_start)!=null){const k=tlm(x.break_start);out.brk.push([k,k+60]);}}
+  return out;}
+
 function vTline(){
   const dept=STATE.tlDept||'全事業所', date=STATE.date;
   const dd=new Date(date+'T00:00'), wd='日月火水木金土'[dd.getDay()];
@@ -1348,24 +1365,31 @@ function vTline(){
   // ヘルパーの欄には、アロハハウスのメンバー（部署にアロハハウスがある人）は出さない 2027/01/02「ヘルパーはハウスメンバー表示しない」
   const inDept=(x,d)=>(x.depts||[]).includes(d)&&!(d==='ヘルパー'&&(x.depts||[]).includes('アロハハウス'));
   const deptOf=x=>(x.depts||[]).find(d=>d!=='全事業所'&&TL_DEPTS.includes(d)&&inDept(x,d));
-  const list=staff.filter(x=>dept==='全事業所'?!!deptOf(x):inDept(x,dept));
+  const sd=tlShift(date.slice(0,7));const sdOk=sd&&!sd.err;
+  const shOf=x=>sdOk?tlShiftOf(sd,x.name,date):null;
+  // デイ：シフト自動作成くんでその日にデイ（送迎など・調理以外）の勤務がある人も出す（藤田さんの火曜の送迎など）
+  const dayShift=x=>{const h=shOf(x);return !!(h&&!h.cook&&h.bands.length);};
+  const deptOf2=x=>dayShift(x)&&!(x.depts||[]).some(d=>d==='ナース'||d==='ケアマネ')?'デイ':deptOf(x);
+  const list=staff.filter(x=>dept==='全事業所'?!!deptOf2(x):dept==='デイ'?(inDept(x,'デイ')||dayShift(x)):inDept(x,dept));
   let lo=7*60,hi=19*60;
-  const rows=list.map(x=>{ const w=workHours(x.name,date); const vs=busyOf2(x.name,date).filter(v=>!isOffSvc(v)&&v.src!=='他社');
+  const rows=list.map(x=>{ const sh=shOf(x); let w=workHours(x.name,date);
+    if(sh){ if(sh.bands.length){const a=Math.min(...sh.bands.map(b=>b.a)),b=Math.max(...sh.bands.map(b=>b.b));w={s:a,e:b,shift:sh};} else if(sh.off) w={off:sh.off}; }
+    else if(sdOk&&(dept==='デイ'||deptOf2(x)==='デイ')&&inDept(x,'デイ')&&!(x.depts||[]).some(d=>d==='ナース'||d==='ケアマネ')) w={off:'シフトなし'}; const vs=busyOf2(x.name,date).filter(v=>!isOffSvc(v)&&v.src!=='他社');
     const uniq=[];for(const v of vs){const a=tlm(v.start),b=tlm(v.end);if(a==null||b==null||b<=a)continue;if(uniq.some(u=>normName(u.user)===normName(v.user)&&u.a<b&&a<u.b))continue;uniq.push({a,b,v});}
     for(const u of uniq){lo=Math.min(lo,Math.floor(u.a/60)*60);hi=Math.max(hi,Math.ceil(u.b/60)*60);}
     if(!w.off){lo=Math.min(lo,Math.floor(w.s/60)*60);hi=Math.max(hi,Math.ceil(w.e/60)*60);}
-    return {x,w,uniq,bk:w.off?[]:breakOf(x.name,date),d:deptOf(x)}; });
+    return {x,w,uniq,bk:w.off?[]:(w.shift?w.shift.brk:breakOf(x.name,date)),d:deptOf2(x)}; });
   const span=hi-lo, P=(a,b)=>`left:${((a-lo)/span*100).toFixed(2)}%;width:${((b-a)/span*100).toFixed(2)}%`;
   const hours=[];for(let h=lo/60;h<hi/60;h++)hours.push(h);
   const grid=hours.map(h=>`<div class="tlxgrid" style="left:${((h*60-lo)/span*100).toFixed(2)}%"></div>`).join('');
   const cls=v=>isTaxi(v)?'tx':v.src==='訪介'?'hv':v.src==='訪看'?'hn':v.src==='デイ'?'dy':'ot';
   const bar=r=>{ if(r.w.off&&!r.uniq.length) return `<div class="tlx">${grid}<div class="offl">${esc(r.w.off)}</div></div>`;
-    return `<div class="tlx">${grid}${r.w.off?'':`<div class="wk" style="${P(r.w.s,r.w.e)}"></div>`}${r.bk.map(b=>`<div class="bk" style="${P(b[0],b[1])}">休憩</div>`).join('')}${r.uniq.map(u=>`<div class="v ${cls(u.v)}" style="${P(u.a,u.b)}" onclick="tlxPop(event,this)" data-pop="${esc(`${u.v.start}〜${u.v.end}\n${u.v.user?u.v.user+' 様':''}\n${u.v.service||''}${u.v.note?'\n'+u.v.note:''}\n担当：${r.x.name}`)}" title="${esc(`${u.v.start}〜${u.v.end} ${u.v.user||''} ${u.v.service||''}`)}">${esc(String(u.v.user||u.v.service||'').split(/[\s　]/)[0])}</div>`).join('')}</div>`; };
+    return `<div class="tlx">${grid}${r.w.off?'':r.w.shift?r.w.shift.bands.map(b=>`<div class="wk" style="${P(b.a,b.b)};font-size:10px;color:#0f5132;line-height:28px;padding-left:3px;overflow:hidden;white-space:nowrap">${esc(b.t)}</div>`).join(''):`<div class="wk" style="${P(r.w.s,r.w.e)}"></div>`}${r.bk.map(b=>`<div class="bk" style="${P(b[0],b[1])}">休憩</div>`).join('')}${r.uniq.map(u=>`<div class="v ${cls(u.v)}" style="${P(u.a,u.b)}" onclick="tlxPop(event,this)" data-pop="${esc(`${u.v.start}〜${u.v.end}\n${u.v.user?u.v.user+' 様':''}\n${u.v.service||''}${u.v.note?'\n'+u.v.note:''}\n担当：${r.x.name}`)}" title="${esc(`${u.v.start}〜${u.v.end} ${u.v.user||''} ${u.v.service||''}`)}">${esc(String(u.v.user||u.v.service||'').split(/[\s　]/)[0])}</div>`).join('')}</div>`; };
   const order=d=>TL_DEPTS.indexOf(d);
   rows.sort((a,b)=>(dept==='全事業所'?order(a.d)-order(b.d):0)||(a.w.off?1:0)-(b.w.off?1:0)||((a.w.s||0)-(b.w.s||0))||a.x.name.localeCompare(b.x.name,'ja'));
   let body='',cur='';
   for(const r of rows){ if(dept==='全事業所'&&r.d!==cur){cur=r.d;body+=`<tr><td colspan="2" style="background:var(--accent-soft);font-weight:700">${esc(cur)}</td></tr>`;}
-    body+=`<tr><td style="width:130px;min-width:110px;white-space:nowrap"><b>${esc(r.x.name)}</b><br><span class="note">${r.w.off?esc(r.w.off):`${fromMin(r.w.s)}〜${fromMin(r.w.e)}`}${r.uniq.length?`・訪問${r.uniq.length}件`:''}</span></td><td>${bar(r)}</td></tr>`; }
+    body+=`<tr><td style="width:130px;min-width:110px;white-space:nowrap"><b>${esc(r.x.name)}</b><br><span class="note">${r.w.off?esc(r.w.off):r.w.shift?esc(r.w.shift.label.join('・')):`${fromMin(r.w.s)}〜${fromMin(r.w.e)}`}${r.uniq.length?`・訪問${r.uniq.length}件`:''}</span></td><td>${bar(r)}</td></tr>`; }
   // 介護タクシー（月・水・金だけ。ほかの日は休業）
   if(dept==='全事業所'){ const tv=busyOf2(drv,date).filter(isTaxi).map(v=>({a:tlm(v.start),b:tlm(v.end),v})).filter(u=>u.a!=null&&u.b>u.a);
     const open=taxiOpen(date);
@@ -1375,7 +1399,7 @@ function vTline(){
     <button class="btn sub" style="padding:4px 10px" onclick="STATE.date='${mv(-1)}';render()">◀</button><input type="date" value="${date}" onchange="STATE.date=this.value;render()"><span>（${wd}）</span><button class="btn sub" style="padding:4px 10px" onclick="STATE.date='${mv(1)}';render()">▶</button>
     <button class="btn sub" style="padding:4px 10px" onclick="STATE.date=TODAY_ISO;render()">今日</button><button class="btn" style="padding:4px 14px" onclick="tlxPrint()">🖨 印刷</button></div>
     <div class="row" style="margin-top:8px">${TL_DEPTS.map(d=>`<button class="btn ${d===dept?'':'sub'}" style="padding:5px 14px" onclick="STATE.tlDept='${d}';render()">${d}</button>`).join('')}</div>
-    <p class="note" style="margin-top:6px"><span style="color:#2e9d5b">■</span>訪問介護　<span style="color:#7b57c2">■</span>訪問看護　<span style="color:#0e7490">■</span>介護タクシー　<span style="color:#e6c04a">■</span>休憩　うす緑＝勤務時間（KOTの勤務予定。空欄の日は${esc(S.settings.workStart||'08:30')}〜${esc(S.settings.workEnd||'17:30')}の仮）。訪問はカイポケから更新した予定です。</p></div>
+    <p class="note" style="margin-top:6px"><span style="color:#2e9d5b">■</span>訪問介護　<span style="color:#7b57c2">■</span>訪問看護　<span style="color:#0e7490">■</span>介護タクシー　<span style="color:#e6c04a">■</span>休憩　うす緑＝勤務時間（デイ・送迎など、シフト自動作成くんにある人はシフトの時間。ほかはKOTの勤務予定。空欄の日は${esc(S.settings.workStart||'08:30')}〜${esc(S.settings.workEnd||'17:30')}の仮）。訪問はカイポケから更新した予定です。${sd&&sd.err?`<br><span style="color:#b3261e">シフト自動作成くん：${esc(sd.err)}</span>`:!sd?'<br>シフト自動作成くんを読み込み中…':`<br>シフト自動作成くん：${esc(sd.fetched_at||'')}${sd.confirmed?'（確定済み）':'（未確定）'}`}</p></div>
   <p class="printonly note" style="margin:0 0 4px">緑＝訪問介護　紫＝訪問看護　青緑＝介護タクシー　黄＝休憩　うす緑＝勤務時間</p><div class="card tlxcard"><table style="width:100%"><tr><th style="width:130px">職員</th><th><div style="position:relative;height:16px">${hours.map(h=>`<span class="note" style="position:absolute;left:${((h*60-lo)/span*100).toFixed(2)}%">${h}時</span>`).join('')}</div></th></tr>${body||'<tr><td colspan="2" class="note">この部署の職員がいません</td></tr>'}</table></div>`;
 }
 // ===== 介護タクシー（幹部・管理者） =====
