@@ -109,7 +109,7 @@ input,select,textarea{font-family:inherit;font-size:14px;padding:7px 9px;border:
 .zoom img{max-width:95vw;max-height:92vh}
 .hide{display:none}
 .printonly{display:none}
-@media print{.printonly{display:block}body.ptl{font-size:10pt}body.ptl .tlxcard{padding:0}body.ptl .tlx{height:22px;-webkit-print-color-adjust:exact;print-color-adjust:exact}body.ptl .tlx .v,body.ptl .tlx .bk,body.ptl .tlx .wk,body.ptl .tlx .offl{-webkit-print-color-adjust:exact;print-color-adjust:exact}body.ptl .tlx .v{line-height:16px;font-size:9px}body.ptl tr{break-inside:avoid}body.ptl{page:tlp}@page tlp{size:A4 landscape;margin:8mm}}
+@media print{.printonly{display:block}body.ptl{font-size:10pt}body.ptl .tlxcard{padding:0}body.ptl .tlx{height:34px;-webkit-print-color-adjust:exact;print-color-adjust:exact}body.ptl .tlx .v,body.ptl .tlx .bk,body.ptl .tlx .wk,body.ptl .tlx .offl{-webkit-print-color-adjust:exact;print-color-adjust:exact}body.ptl .tlx .v{line-height:9.5px;font-size:8px;white-space:normal;word-break:break-all;text-overflow:clip;padding:1px;display:flex;align-items:center;justify-content:center;text-align:center}body.ptl .tlx .bk,body.ptl .tlx .dg{line-height:28px;font-size:8px}body.ptl tr{break-inside:avoid}body.ptl{page:tlp}@page tlp{size:A4 landscape;margin:8mm}}
 @media print{header,nav,.noprint{display:none!important}.card{border:0}th{position:static}}
 #cardPrint{display:none}
 @page tate{size:100mm 148mm;margin:0}
@@ -1335,7 +1335,17 @@ const TL_DEPTS=['全事業所','デイ','ヘルパー','ナース','ケアマネ
 const TAXI_DAYS=[1,3,5]; // 介護タクシーの営業日（月・水・金）。ほかの曜日は休業 2027/01/02
 const taxiOpen=date=>TAXI_DAYS.includes(new Date(date+'T00:00').getDay())&&!jpHoliday(date);
 // 帯を押したら小窓で全部見せる（字が切れて見えない利用者名など）2027/01/02
-function tlxPrint(){const p=document.getElementById('tlxPop');if(p)p.style.display='none';document.body.classList.add('ptl');setTimeout(()=>{print();setTimeout(()=>document.body.classList.remove('ptl'),500);},50);}
+// 印刷：A4横。枠に入りきらない予定は、帯に番号（①②…）を出して、表の下に番号ごとの全文を出す 2027/01/02「印刷したら枠に文字入るようになってるか確認」
+function tlxPrint(){const p=document.getElementById('tlxPop');if(p)p.style.display='none';document.body.classList.add('ptl');
+  const tbl=document.querySelector('.tlxcard');const old=document.getElementById('tlxNotes');if(old)old.remove();const saved=[];
+  // 印刷の幅（A4横）で測る
+  const main=document.getElementById('main');const w0=main.style.width;main.style.width='1062px';
+  const over=[...document.querySelectorAll('.tlx .v')].filter(v=>v.scrollWidth>v.clientWidth+1||v.scrollHeight>v.clientHeight+1);
+  const mk=n=>n<=20?String.fromCharCode(0x2460+n-1):'('+n+')';
+  const notes=over.map((v,i)=>{saved.push([v,v.innerHTML]);v.textContent=mk(i+1);return `<div>${mk(i+1)} ${esc((v.dataset.pop||'').replace(/\n/g,'　'))}</div>`;});
+  main.style.width=w0;
+  if(notes.length&&tbl)tbl.insertAdjacentHTML('afterend',`<div id="tlxNotes" class="printonly" style="font-size:9pt;line-height:1.5;margin-top:4px"><b>枠に入りきらない予定</b>${notes.join('')}</div>`);
+  setTimeout(()=>{print();setTimeout(()=>{document.body.classList.remove('ptl');saved.forEach(([v,h])=>v.innerHTML=h);const n=document.getElementById('tlxNotes');if(n)n.remove();},500);},50);}
 function tlxPop(ev,el){ev.stopPropagation();let p=document.getElementById('tlxPop');if(!p){p=document.createElement('div');p.id='tlxPop';document.body.appendChild(p);document.addEventListener('click',()=>{const q=document.getElementById('tlxPop');if(q)q.style.display='none';});}
   p.innerHTML=esc(el.dataset.pop||'').split('\n').filter(Boolean).map((l,i)=>i===0?`<b>${l}</b>`:l).join('<br>')+'<div style="text-align:right;margin-top:6px"><span class="note">画面を押すと閉じます</span></div>';
   p.style.cssText='position:fixed;z-index:9999;background:#fff;border:1px solid #94a3b8;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:10px 14px;font-size:15px;line-height:1.6;max-width:min(320px,90vw);display:block';
