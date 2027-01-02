@@ -3287,9 +3287,13 @@ if(KP_AUTO){let n=0;const t=setInterval(async()=>{n++;
   if(!(typeof ME!=='undefined'&&ME&&S&&S.users&&S.users.length))return;clearInterval(t);
   try{if(!kpExtId())throw new Error('拡張機能「アロハ業務ポータル カイポケ更新」が見つかりません');KP_SEL=new Set(KP_DEPTS); // 裏で自動で更新するときは、画面のチェックにかかわらず全部署を更新する（チェックがヘルパーだけのPCで、訪看予定が古いままになっていた）2027/01/02
     if(!$('#kpLog')){const d=document.createElement('div');d.id='kpLog';d.style.display='none';document.body.appendChild(d);}
-    await kpSync();const L=(($('#kpLog')||{}).textContent||'').trim().split('\n');const last=L.slice(-2).join(' ');
+    await kpWaitHouse();await kpSync();const L=(($('#kpLog')||{}).textContent||'').trim().split('\n');const last=L.slice(-2).join(' ');
     document.title=(/止まりました/.test(L.join(' '))?'KP_ERR ':'KP_DONE ')+last.slice(0,300);
   }catch(e){document.title='KP_ERR '+e.message;}},1000);}
+// アロハハウスの拡張機能がカイポケで取り込み中のときに重ねて始めると、カイポケの画面がぶつかって止まる（「出力対象選択」が見つかりません）ので、終わるまで待つ（最大15分）2027/01/02
+async function kpWaitHouse(){let id='';try{id=localStorage.getItem('hc_ext_id')||'';}catch(e){}if(!id||!window.chrome||!chrome.runtime||!chrome.runtime.sendMessage)return;
+  const st=()=>new Promise(res=>{try{chrome.runtime.sendMessage(id,{type:'allStatus'},v=>{void chrome.runtime.lastError;res(v||null);});}catch(e){res(null);}});
+  const end=Date.now()+15*60000;while(Date.now()<end){const v=await st();const run=v&&v.running?Date.parse(v.running):0,last=v&&v.last&&v.last.at?Date.parse(v.last.at):0;if(!(run&&run>last&&Date.now()-run<20*60000))return;document.title='アロハハウスの取り込みが終わるのを待っています';await new Promise(r=>setTimeout(r,10000));}}
 function kpLog(t){const el=$('#kpLog');if(el)el.textContent+=(el.textContent?'\n':'')+t;}
 async function kpSync(){
   const depts=KP_DEPTS.filter(d=>KP_SEL.has(d));if(!depts.length){alert('部署を選んでください');return;}
