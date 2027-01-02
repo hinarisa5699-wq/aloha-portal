@@ -153,3 +153,40 @@ chrome.runtime.onConnectExternal.addListener(port=>{
     finally{ if(tab&&tab.id) chrome.tabs.remove(tab.id).catch(()=>{}); }
   });
 });
+
+// ===== 更新のお願いを受ける（1.7.0・2027/01/02）=====
+// ポータルで「更新をお願いする」が押されると、保存サーバーにお願いが残る。前垣がポータルを開いたパソコン（＝お願いを受けるパソコン）だけが、
+// 1分ごとに見に来て、あればポータルを裏のタブで開き（?auto=kp&req=）、「カイポケから更新」が終わったら結果をサーバーに返してタブを閉じる
+const PORTAL_API='https://script.google.com/macros/s/AKfycbzqLpjhu6GyK_JWsHLI6E_8xlMF8bQLFUbxm3FXe0pvwFozTq2wteiPWkh7vMGPyZNO/exec';
+const PORTAL_URL='https://portal.ikeikealoha.com/';
+async function gas(action,p){ const r=await fetch(PORTAL_API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({action},p||{}))}); const j=JSON.parse(await r.text()); if(!j.ok) throw new Error(j.error||'エラー'); return j.data; }
+async function devId(){ const v=await chrome.storage.local.get('devId'); if(v.devId) return v.devId; const d='pc-'+Math.random().toString(36).slice(2,10); await chrome.storage.local.set({devId:d}); return d; }
+chrome.runtime.onMessageExternal.addListener((m,sender,send)=>{
+  if(m&&m.type==='setHost'){ chrome.storage.local.set({kpHost:!!m.on}).then(()=>{ ensureAlarm(); send({ok:true}); }); return true; }
+  if(m&&m.type==='getHost'){ chrome.storage.local.get(['kpHost','kpReqLast','kpReqRun']).then(v=>send({host:!!v.kpHost,last:v.kpReqLast||null,run:v.kpReqRun||null})); return true; }
+});
+function ensureAlarm(){ chrome.alarms.get('kpReq',a=>{ if(!a) chrome.alarms.create('kpReq',{periodInMinutes:1}); }); }
+chrome.runtime.onInstalled.addListener(ensureAlarm); chrome.runtime.onStartup.addListener(ensureAlarm); ensureAlarm();
+chrome.alarms.onAlarm.addListener(a=>{ if(a.name==='kpReq') checkReq().catch(()=>{}); });
+let REQ_BUSY=false;
+async function checkReq(){
+  if(REQ_BUSY) return;
+  const v=await chrome.storage.local.get(['kpHost','kpReqRun']); if(!v.kpHost) return;
+  if(v.kpReqRun&&Date.now()-v.kpReqRun.at<25*60000) return;   // いま動いている（作業の途中で拡張機能が眠って起きたときに二重に始めない）
+  let q; try{ q=await gas('kpReqPoll'); }catch(e){ return; } if(!q||q.state!=='waiting') return;
+  let c; try{ c=await gas('kpReqClaim',{id:q.id,dev:await devId()}); }catch(e){ return; } if(!c||!c.ok) return;
+  REQ_BUSY=true; await chrome.storage.local.set({kpReqRun:{id:q.id,at:Date.now()}});
+  let ok=false,msg='',tab=null;
+  try{
+    tab=await createTabRetry({url:PORTAL_URL+'?auto=kp&req='+encodeURIComponent(q.id),active:false});
+    const end=Date.now()+25*60000;
+    while(Date.now()<end){ await sleep(5000); const t=await chrome.tabs.get(tab.id).catch(()=>null);
+      if(!t){ msg='ポータルのタブが閉じられたので、更新をやめました'; break; }
+      const ti=t.title||''; if(/^KP_DONE/.test(ti)){ ok=true; msg=ti.replace(/^KP_DONE\s*/,''); break; } if(/^KP_ERR/.test(ti)){ msg=ti.replace(/^KP_ERR\s*/,''); break; } }
+    if(!ok&&!msg) msg='25分たっても更新が終わりませんでした';
+    if(ok) await sleep(20000);   // アロハハウスアプリの取り込みを始める合図を送り終えるまで少し待ってから閉じる
+  }catch(e){ msg=String(e&&e.message||e); }
+  finally{ if(tab&&tab.id) chrome.tabs.remove(tab.id).catch(()=>{}); }
+  try{ await gas('kpReqFinish',{id:q.id,ok,msg:msg.slice(0,300)}); }catch(e){}
+  await chrome.storage.local.set({kpReqRun:null,kpReqLast:{at:Date.now(),ok,msg}}); REQ_BUSY=false;
+}

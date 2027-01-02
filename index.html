@@ -846,7 +846,7 @@ function todoCard(){
   // 返信していない自分あてのトーク（未返信タブと同じもの）
   for(const r of talkUnreplied()) items.push(`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" title="返信不要ならチェック" onchange="talkNoReply('${esc(r.key)}','${esc(r.t.name)}')"><span class="tag pink">未返信</span>${talkMyReact(r.m)?`<span class="tag amber">${esc(talkMyReact(r.m))}</span>`:''}<span style="flex:1"><b>${esc(r.t.name)}</b> <span class="note">${esc(lwTime(r.m.at))}</span> ${esc(r.m.who||'')}：${esc(String(r.m.text||'').replace(/\s+/g,' ').slice(0,50))}</span><button class="btn sub" style="padding:4px 10px;font-size:13px" onclick="go('talk');setTimeout(()=>talkJump('${esc(r.k)}',${r.mi}),300)">返信する</button>${talkQuickBtns(r)}</div>`);
   items.unshift(...kkTodoItems());
-  if(isOffice()){const im=S.meta.imports;const old=['users','houkai','houkan'].filter(k=>!im[k]||(Date.now()-Date.parse(im[k].at))>36*3600e3);if(old.length&&!sysDoneHas('imp:'+TODAY_ISO))items.push(`<div class="row" style="padding:6px 0"><input type="checkbox" title="確認したらチェック（今日は表示しない）" onchange="sysDone('imp:${TODAY_ISO}','カイポケの取り込みを確認')"><span class="tag red">取り込み</span><span>カイポケの取り込みが古くなっています（遅番の更新を確認）</span><button class="btn sub" style="padding:4px 10px;font-size:13px" onclick="go('import')">取り込みへ</button></div>`);}
+  if(isOffice()){const im=S.meta.imports;const old=['users','houkai','houkan'].filter(k=>!im[k]||(Date.now()-Date.parse(im[k].at))>36*3600e3);if(old.length&&!sysDoneHas('imp:'+TODAY_ISO))items.push(`<div class="row" style="padding:6px 0"><input type="checkbox" title="確認したらチェック（今日は表示しない）" onchange="sysDone('imp:${TODAY_ISO}','カイポケの取り込みを確認')"><span class="tag red">取り込み</span><span>カイポケの取り込みが古くなっています（遅番の更新を確認）</span><button class="btn sub" style="padding:4px 10px;font-size:13px" onclick="go('import')">取り込みへ（更新をお願いする）</button></div>`);}
   // 済んだもの（自分で書いたもの・頼まれたもの、この2週間）
   const recent=x=>x&&daysTo(x.slice(0,10))>=-14;
   const doneMine=(S.mytasks||[]).filter(t=>recent(t.doneAt)).map(t=>({id:t.id,title:sysTitle(t),at:t.doneAt,mine:true,sys:!!sysKey(t)}));
@@ -3249,8 +3249,9 @@ function kpCard(){
   const im=S.meta.imports||{};const k=im.kaipoke;
   const ext=kpExtId();
   // スマホ・タブレットでは「カイポケから更新」の枠を出さない（PCのChromeの拡張機能でしか動かないため）2026/12/31「スマホでは更新するってボタン出さないで」
-  if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))) return staleBanner()+(k?`<p class="note" style="margin-top:6px">前回のカイポケからの更新：${new Date(k.at).toLocaleString('ja-JP')}（${esc(k.by||'')}）。更新はパソコンで行います。</p>`:'');
-  return staleBanner()+`<div class="card"><h2>カイポケから更新</h2>
+  if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))) return staleBanner()+kpReqCard()+(k?`<p class="note" style="margin-top:6px">前回のカイポケからの更新：${new Date(k.at).toLocaleString('ja-JP')}（${esc(k.by||'')}）。更新はパソコンで行います。</p>`:'');
+  kpHostSync();
+  return staleBanner()+kpReqCard()+`<div class="card"><h2>カイポケから更新</h2>
   <p class="note">選んだ部署の利用者（新規・利用中・利用停止）と、訪問介護のシフト・訪問看護のスケジュール（今月・来月）をカイポケから読み、ポータルを最新にします。利用停止になった方は一覧から外れます（写真や記録は消えません。利用再開すれば戻ります）。</p>
   <div class="row" style="margin:8px 0">${KP_DEPTS.map(d=>`<label style="margin-right:14px;white-space:nowrap"><input type="checkbox" id="kp_${d}" ${KP_SEL.has(d)?'checked':''} onchange="kpToggle('${d}',this.checked)"> ${esc(d)} <span class="note">${esc(KP_LABEL[d])}</span></label>`).join('')}</div>
   <div class="row"><button class="btn" id="kpBtn" onclick="kpSync()" ${ext?'':'disabled'}>カイポケから更新</button>
@@ -3259,6 +3260,26 @@ function kpCard(){
   <div id="kpLog" class="note" style="margin-top:8px;white-space:pre-wrap"></div></div>`;
 }
 function kpToggle(d,on){on?KP_SEL.add(d):KP_SEL.delete(d);try{localStorage.setItem('kp_depts',JSON.stringify([...KP_SEL]));}catch(e){}}
+// ===== 更新のお願い（2027/01/02「池田が押せる更新ボタン作って、押したら私のパソコンで更新ができる仕組みにして」）=====
+// スマホからでも押せる。押すと保存サーバーに「お願い」が残り、前垣のパソコンの拡張機能「アロハ業務ポータル カイポケ更新」（1.7.0以上）が1分ごとに見に来て、
+// そのパソコンで ?auto=kp を裏で開いて「カイポケから更新」（＋アロハハウスアプリの取り込み）を行う
+let KPQ=null,KPQ_T=0,KPQ_LOADED=false;
+function kpqText(q){if(!q)return {t:'',busy:false};const hm=x=>x?new Date(x).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  if(q.state==='waiting')return {busy:true,t:`${hm(q.at)}に${q.by||''}さんがお願いしました。前垣のパソコンが受け取るのを待っています（パソコンとChromeが開いていれば1〜2分で始まります）。`};
+  if(q.state==='running')return {busy:true,t:`${hm(q.startAt)}から前垣のパソコンで更新中です（10分ほどかかります）。`};
+  if(q.state==='done')return {busy:false,t:`${hm(q.doneAt)}に更新が終わりました（${q.by||''}さんのお願い）。画面を開き直すと新しい内容になります。`};
+  return {busy:false,t:`更新が止まりました${q.doneAt?'（'+hm(q.doneAt)+'）':''}：${q.msg||''}`};}
+function kpReqCard(){if(!isOffice())return '';if(!KPQ_LOADED){KPQ_LOADED=true;kpReqLoad().then(kpReqPaint);}kpReqWatch();const x=kpqText(KPQ);
+  return `<div class="card"><h2>カイポケからの更新をお願いする</h2><p class="note">このボタンを押すと、前垣のパソコンでカイポケからの更新（利用者・訪介シフト・訪看予定・デイ予定と、アロハハウスアプリの予定）が始まります。スマホからも押せます。終わるまで10分ほどかかります。</p>
+  <div class="row"><button class="btn" id="kpqBtn" onclick="kpReq()" ${x.busy?'disabled':''}>更新をお願いする</button></div><div id="kpqSt" class="note" style="margin-top:6px">${esc(x.t)}</div></div>`;}
+function kpReqPaint(){const x=kpqText(KPQ);const el=$('#kpqSt');if(el)el.textContent=x.t;const b=$('#kpqBtn');if(b)b.disabled=x.busy;}
+async function kpReqLoad(){try{KPQ=await api('kpRequestStatus',{},true);}catch(e){}}
+async function kpReq(){const b=$('#kpqBtn');if(b)b.disabled=true;try{KPQ=await api('kpRequest',{},true);kpReqPaint();}catch(e){alert('お願いできませんでした：'+e.message);if(b)b.disabled=false;}}
+function kpReqWatch(){if(KPQ_T)return;KPQ_T=setInterval(async()=>{if(!$('#kpqSt')){clearInterval(KPQ_T);KPQ_T=0;return;}const was=KPQ&&KPQ.state;await kpReqLoad();kpReqPaint();},20000);}
+// 前垣がこのパソコンでポータルを開いたら、このパソコンの拡張機能に「お願いを受けるパソコン」だと知らせる
+let KP_HOST_SENT=false;
+function kpHostSync(){if(KP_HOST_SENT||!ME||!normName(ME.name).includes(normName('前垣茜')))return;const id=kpExtId();if(!id||!window.chrome||!chrome.runtime||!chrome.runtime.sendMessage)return;KP_HOST_SENT=true;
+  try{chrome.runtime.sendMessage(id,{type:'setHost',on:true},()=>{void chrome.runtime.lastError;});}catch(e){}}
 // アロハハウスの拡張機能の「すべてまとめて」から ?auto=kp で裏で開かれたとき：「カイポケから更新」を押したのと同じことをして、結果をタブの題名で知らせる 2026/11/25
 const KP_AUTO=/[?&]auto=kp(&|$)/.test(location.search);
 if(KP_AUTO){let n=0;const t=setInterval(async()=>{n++;
@@ -3287,7 +3308,7 @@ async function kpSync(){
     const msg=applyKaipoke(result);
     await flush();kpLog(msg+'\nサーバーに保存しました。');
     render();const el=$('#kpLog');if(el)el.textContent=msg+'\nサーバーに保存しました。';
-    if(!KP_AUTO)kpHouseSync(); // 拡張機能（アロハハウス）の「すべてまとめて」から呼ばれたときは、ハウス側はその拡張機能が続けて取り込むので呼び返さない
+    if(!KP_AUTO||/[?&]req=/.test(location.search))kpHouseSync(); // 更新のお願い（?auto=kp&req=）から開かれたときは、アロハハウスアプリの取り込みも続けて始める 2027/01/02 // 拡張機能（アロハハウス）の「すべてまとめて」から呼ばれたときは、ハウス側はその拡張機能が続けて取り込むので呼び返さない
   }catch(e){kpLog('止まりました：'+e.message);}
   finally{const b=$('#kpBtn');if(b)b.disabled=false;}
 }
