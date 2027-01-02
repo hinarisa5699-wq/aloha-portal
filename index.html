@@ -109,6 +109,7 @@ input,select,textarea{font-family:inherit;font-size:14px;padding:7px 9px;border:
 .zoom img{max-width:95vw;max-height:92vh}
 .hide{display:none}
 .printonly{display:none}
+body.ptl .tlx{height:34px}body.ptl .tlx .v{line-height:9.5px;font-size:8px;white-space:normal;word-break:break-all;text-overflow:clip;padding:1px;display:flex;align-items:center;justify-content:center;text-align:center} /* 印刷の前に枠に入るか測るため、画面でも同じ見た目にする */
 @media print{.printonly{display:block}body.ptl{font-size:10pt}body.ptl .tlxcard{padding:0}body.ptl .tlx{height:34px;-webkit-print-color-adjust:exact;print-color-adjust:exact}body.ptl .tlx .v,body.ptl .tlx .bk,body.ptl .tlx .wk,body.ptl .tlx .offl{-webkit-print-color-adjust:exact;print-color-adjust:exact}body.ptl .tlx .v{line-height:9.5px;font-size:8px;white-space:normal;word-break:break-all;text-overflow:clip;padding:1px;display:flex;align-items:center;justify-content:center;text-align:center}body.ptl .tlx .bk,body.ptl .tlx .dg{line-height:28px;font-size:8px}body.ptl tr{break-inside:avoid}body.ptl{page:tlp}@page tlp{size:A4 landscape;margin:8mm}}
 @media print{header,nav,.noprint{display:none!important}.card{border:0}th{position:static}}
 #cardPrint{display:none}
